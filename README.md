@@ -164,6 +164,37 @@ You can also use [`test-api.http`](test-api.http) to click-and-run individual AP
 
 ---
 
+## ⚙️ Test Run Worker (Appium)
+
+Queued test runs are picked up by a background worker inside the backend and executed on an
+Android device or emulator through Appium (UiAutomator2).
+
+1. Start an emulator (or plug in a device) and check `adb devices` lists it.
+2. Install and start Appium 2 with the UiAutomator2 driver:
+   `npm i -g appium && appium driver install uiautomator2 && appium`
+3. Upload the APK to the app version (or make sure `packageName` is already installed), then
+   `POST /api/v1/test-cases/{id}/test-runs`. The run goes `QUEUED → RUNNING → PASSED / FAILED / ERROR`.
+
+Each run records per-step results, the device it ran on, a `run.log` artifact and, on failure,
+a `failure.png` screenshot. `FAILED` means the app misbehaved (`LOCATOR_NOT_FOUND`,
+`ASSERTION_FAILED`, `TIMEOUT`, `CRASH`); `ERROR` means the run could not be carried out
+(`ENVIRONMENT`, e.g. Appium not running, or `INVALID_STEP`). Runs linked to a pipeline run update
+its status and pass counts.
+
+Supported step actions: `CLICK`, `TYPE`, `ASSERT` (optional expected text in `value`), `WAIT`
+(target, or milliseconds in `value`), `SWIPE` (`UP`/`DOWN`/`LEFT`/`RIGHT`) and `BACK`. Targets are
+resource ids by default; `xpath=…` or `//…`, `~label` / `accessibilityId=…`, `text=…`, `class=…`
+and `uiautomator=…` are also accepted.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `APPIUM_URL` | `http://localhost:4723` | Appium server |
+| `APPIUM_UDID` | _(any)_ | adb serial to pin a device |
+| `RUNNER_EXECUTOR` | `appium` | `dry-run` validates steps without a device |
+| `RUNNER_ENABLED` | `true` | Turn the worker off |
+| `RUNNER_MAX_CONCURRENT_RUNS` | `1` | Parallel runs (one per device) |
+| `RUNNER_MAX_RUN_DURATION_SECONDS` | `900` | Runs stuck longer are marked `ERROR` |
+
 ## 📐 REST API Endpoints Overview
 
 | Method | Endpoint | Description |
@@ -182,6 +213,7 @@ You can also use [`test-api.http`](test-api.http) to click-and-run individual AP
 | `POST` | `/api/v1/test-cases/{id}/test-runs` | Queue a test execution run |
 | `GET`  | `/api/v1/test-cases/{id}/test-runs` | List execution history for test case |
 | `GET`  | `/api/v1/test-runs/{id}` | Get detailed test run status |
+| `POST` | `/api/v1/test-runs/{id}/cancel` | Cancel a test run that is still queued |
 | `POST` | `/api/v1/projects/{id}/pipeline-runs` | Trigger CI/CD automated pipeline run |
 | `GET`  | `/api/v1/projects/{id}/pipeline-runs` | List CI/CD pipeline runs |
 | `POST` | `/api/v1/projects/{id}/security-scans` | Queue security vulnerability scan |

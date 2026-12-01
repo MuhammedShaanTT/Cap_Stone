@@ -20,6 +20,9 @@
     <properties>
         <java.version>17</java.version>
         <jjwt.version>0.12.6</jjwt.version>
+        <appium-java-client.version>9.3.0</appium-java-client.version>
+        <!-- Appium java-client 9.3.0 is built against Selenium 4.26; override Boot's managed version -->
+        <selenium.version>4.26.0</selenium.version>
     </properties>
 
     <dependencies>
@@ -69,6 +72,13 @@
             <artifactId>jjwt-jackson</artifactId>
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- Appium (Android test execution via UiAutomator2) -->
+        <dependency>
+            <groupId>io.appium</groupId>
+            <artifactId>java-client</artifactId>
+            <version>${appium-java-client.version}</version>
         </dependency>
 
         <!-- Lombok -->
