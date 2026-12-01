@@ -92,7 +92,7 @@ export default function ProjectListPage() {
         <div className="meta-onboarding-text">
           <div className="meta-onboarding-title">Getting Started with MetaDefender Quality Platform</div>
           <div className="meta-onboarding-desc">
-            1. Register a mobile project &rarr; 2. Drop in your Android APK binary in the Dropzone &rarr; 3. Run automated SAST analysis & synthesize AI test suites with Google Gemini 2.5 Flash!
+            1. Register a mobile project &rarr; 2. Drop in your Android APK binary in the Dropzone &rarr; 3. Run the prototype quality analysis & synthesize AI test suites with Google Gemini 2.5 Flash!
           </div>
         </div>
       </div>
@@ -169,7 +169,7 @@ export default function ProjectListPage() {
                 </div>
                 <div className="meta-card-meta-item">
                   <span className="meta-meta-label">Audit Engine</span>
-                  <span className="meta-meta-val">Gemini 2.5 + SAST</span>
+                  <span className="meta-meta-val">Gemini 2.5 + prototype analysis</span>
                 </div>
               </div>
 

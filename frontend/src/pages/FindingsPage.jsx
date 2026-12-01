@@ -102,7 +102,7 @@ export default function FindingsPage() {
         <div>
           <h1 className="meta-page-title">Security & Defect Findings Explorer</h1>
           <p className="meta-page-sub">
-            Drill-down analyzer for OWASP Mobile Security findings, bytecode vulnerabilities, and Gemini AI remediation guides.
+            Findings from the prototype quality analysis (generated sample OWASP Mobile findings), with Gemini AI remediation guidance when an API key is configured.
           </p>
         </div>
         <div className="meta-header-actions">

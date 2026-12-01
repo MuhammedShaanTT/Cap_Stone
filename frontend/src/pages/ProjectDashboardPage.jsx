@@ -39,7 +39,7 @@ export default function ProjectDashboardPage() {
 
   const handleRunAnalysis = async () => {
     setAnalyzing(true);
-    notifyInfo('Executing SAST static bytecode scanner & invoking Gemini 2.5 AI...', 'Analysis Started');
+    notifyInfo('Running prototype quality analysis with Gemini 2.5 AI remediation...', 'Analysis Started');
     try {
       const res = await qualityService.runQualityAnalysis(projectId);
       setLatestAnalysis(res);
@@ -86,7 +86,7 @@ export default function ProjectDashboardPage() {
             <p className="meta-posture-sub">
               {isHold
                 ? 'Vulnerabilities or test failures violate release policy. Review AI diagnosis and self-healing proposals below.'
-                : 'Real-time telemetry from SAST bytecode scanner, Appium locator engine, and Gemini 2.5 Flash.'}
+                : 'Prototype analysis: generated sample findings with Gemini-assisted remediation. Device tests and real scanners are planned.'}
             </p>
           </div>
         </div>

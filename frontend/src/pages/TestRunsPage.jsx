@@ -137,7 +137,7 @@ export default function TestRunsPage() {
                       </td>
                       <td>
                         <span className="meta-run-summary">
-                          {r.summary || 'Appium test matrix executed with automated SAST security scan.'}
+                          {r.summary || 'Queued. Device execution is not wired up yet.'}
                         </span>
                       </td>
                       <td>

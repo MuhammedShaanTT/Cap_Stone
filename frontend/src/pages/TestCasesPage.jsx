@@ -52,7 +52,7 @@ export default function TestCasesPage() {
         <div>
           <h1 className="meta-page-title">AI Test Suites & Appium Locators</h1>
           <p className="meta-page-sub">
-            Repository of functional and security test cases synthesized autonomously by Gemini 2.5 Flash from mobile APK bytecode.
+            Repository of functional and security test cases synthesized by Gemini 2.5 Flash for your uploaded APK builds.
           </p>
         </div>
         <div className="meta-header-actions">

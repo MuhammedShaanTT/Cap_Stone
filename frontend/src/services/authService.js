@@ -15,7 +15,7 @@ export const authService = {
         id: data.id || 'u-demo',
         email: email,
         displayName: email.split('@')[0],
-        role: data.role || (email.toLowerCase().includes('admin') ? 'ADMIN' : 'MEMBER')
+        role: data.role || 'MEMBER'
       };
 
       localStorage.setItem('aura_user', JSON.stringify(userObj));

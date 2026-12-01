@@ -59,7 +59,7 @@ export default function SecurityScansPage() {
 
   const stepsList = [
     { num: 1, label: 'Manifest & Permissions', desc: 'android:debuggable, exported activities & cleartext HTTP' },
-    { num: 2, label: 'Bytecode & Secret Extraction', desc: 'DEX bytecode inspection for hardcoded API keys & credentials' },
+    { num: 2, label: 'Bytecode & Secret Extraction', desc: 'Planned: DEX bytecode inspection for hardcoded API keys & credentials' },
     { num: 3, label: 'Cryptographic Audit', desc: 'Weak MD5/SHA1 hashing and insecure cipher discovery' },
     { num: 4, label: 'Gemini 2.5 Flash Synthesis', desc: 'Contextual risk rating and developer remediation generation' },
     { num: 5, label: 'Release Gate Verdict', desc: 'Automated CI/CD policy assessment (HOLD vs APPROVE)' }
@@ -72,7 +72,7 @@ export default function SecurityScansPage() {
         <div>
           <h1 className="meta-page-title">Vulnerability Scans & Multi-Engine SAST</h1>
           <p className="meta-page-sub">
-            Static Application Security Testing (SAST) for Android APK builds. Detects OWASP Mobile Top 10 vulnerabilities and enforces release quality gates.
+            Prototype security analysis for Android APK builds. Findings are currently generated samples covering the OWASP Mobile Top 10; real scanner execution is planned for a later phase.
           </p>
         </div>
       </div>
