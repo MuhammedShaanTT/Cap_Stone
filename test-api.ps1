@@ -102,8 +102,8 @@ Write-Host "  -> App Version Registered! ID: $versionId, Version: $($appVersion.
 Write-Host "`n[6/11] Uploading Dummy APK Artifact..." -ForegroundColor Cyan
 $dummyApkPath = "$PSScriptRoot\test-data\sample-app-v1.0.0.apk"
 if (-not (Test-Path $dummyApkPath)) {
-    New-Item -ItemType Directory -Force -Path "$PSScriptRoot\test-data" | Out-Null
-    Set-Content -Path $dummyApkPath -Value "Sample APK binary content for prototype verification"
+    # APKs are gitignored, so build the placeholder APKs locally on first run.
+    & "$PSScriptRoot\scripts\generate-sample-apks.ps1"
 }
 
 $uploadedRaw = curl.exe -s -X POST "$api/projects/$projectId/app-versions/$versionId/upload" -H "Authorization: Bearer $token" -F "file=@$dummyApkPath"
