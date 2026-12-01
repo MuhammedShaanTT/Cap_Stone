@@ -87,6 +87,7 @@ class MobSfReportParserTest {
         SecurityFinding janus = byRule.get("MOBSF-CERT-application_vulnerable_to_janus_vulnerability");
         assertEquals("MEDIUM", janus.getSeverity());
         assertEquals("INFO", byRule.get("MOBSF-CERT-signed_application").getSeverity());
+        assertNull(byRule.get("MOBSF-CERT-signed_application").getCweId());
 
         SecurityFinding secrets = byRule.get("MOBSF-SECRETS");
         assertEquals("CWE-798", secrets.getCweId());

@@ -252,8 +252,8 @@ public class QualityAnalysisService {
         double highValue = Math.min(1.0, highCount / 3.0);
         double testFailureValue = 0.7; // simulated failure above; repair approved, verification queued
         double riskScore = Math.round((0.40 * criticalValue + 0.30 * highValue + 0.30 * testFailureValue) * 100) / 100.0;
-        String riskLevel = riskScore >= 0.6 ? "HIGH" : riskScore >= 0.3 ? "MEDIUM" : "LOW";
-        String recommendation = (criticalCount > 0 || riskScore >= 0.5) ? "HOLD" : "RELEASE";
+        String riskLevel = riskScore >= 0.5 ? "HIGH" : riskScore >= 0.3 ? "MEDIUM" : "LOW";
+        String recommendation = (criticalCount > 0 || "HIGH".equals(riskLevel)) ? "HOLD" : "RELEASE";
 
         ReleaseAssessment assessment = ReleaseAssessment.builder()
                 .riskScore(riskScore)

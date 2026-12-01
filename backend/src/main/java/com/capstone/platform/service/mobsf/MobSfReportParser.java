@@ -172,7 +172,8 @@ public final class MobSfReportParser {
             out.add(base(scanId, "MOBSF-CERT-" + slug(title), title, description, severity)
                     .category("CRYPTO")
                     .location("APK signing certificate")
-                    .cweId(description.toLowerCase(Locale.ROOT).contains("debug") ? "CWE-489" : "CWE-327")
+                    .cweId("INFO".equals(severity) ? null
+                            : description.toLowerCase(Locale.ROOT).contains("debug") ? "CWE-489" : "CWE-327")
                     .confidence(1.0)
                     .remediation(defaultRemediation(null))
                     .deduplicationKey("cert:" + title)
