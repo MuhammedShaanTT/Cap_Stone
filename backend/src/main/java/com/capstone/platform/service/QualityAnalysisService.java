@@ -1,19 +1,32 @@
 package com.capstone.platform.service;
 
 import com.capstone.platform.dto.quality.QualityAnalysisResponse;
+import com.capstone.platform.exception.ApiException;
 import com.capstone.platform.exception.ResourceNotFoundException;
 import com.capstone.platform.model.*;
 import com.capstone.platform.repository.*;
+import com.capstone.platform.service.mobsf.MobSfClient;
+import com.capstone.platform.service.mobsf.MobSfReportParser;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * Core engine for automated defect detection, failure analysis,
+ * Core engine for automated defect detection (real MobSF static scan of the uploaded APK), failure analysis,
  * self-healing proposal generation, release risk assessment,
  * and Gemini 2.5 AI intelligent remediation.
  */
@@ -32,6 +45,11 @@ public class QualityAnalysisService {
     private final TestRunRepository testRunRepository;
     private final TestCaseRepository testCaseRepository;
     private final GeminiAiService geminiAiService;
+    private final MobSfClient mobSfClient;
+    private final ArtifactRepository artifactRepository;
+    private final String artifactBasePath;
+    private final int maxAiRemediations;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public QualityAnalysisService(ProjectRepository projectRepository,
                                   AppVersionRepository appVersionRepository,
@@ -42,7 +60,11 @@ public class QualityAnalysisService {
                                   ReleaseAssessmentRepository releaseAssessmentRepository,
                                   TestRunRepository testRunRepository,
                                   TestCaseRepository testCaseRepository,
-                                  GeminiAiService geminiAiService) {
+                                  GeminiAiService geminiAiService,
+                                  MobSfClient mobSfClient,
+                                  ArtifactRepository artifactRepository,
+                                  @Value("${app.artifacts.base-path:./data/artifacts}") String artifactBasePath,
+                                  @Value("${app.gemini.max-remediations:8}") int maxAiRemediations) {
         this.projectRepository = projectRepository;
         this.appVersionRepository = appVersionRepository;
         this.securityScanRepository = securityScanRepository;
@@ -53,6 +75,10 @@ public class QualityAnalysisService {
         this.testRunRepository = testRunRepository;
         this.testCaseRepository = testCaseRepository;
         this.geminiAiService = geminiAiService;
+        this.mobSfClient = mobSfClient;
+        this.artifactRepository = artifactRepository;
+        this.artifactBasePath = artifactBasePath;
+        this.maxAiRemediations = maxAiRemediations;
     }
 
     public QualityAnalysisResponse runAutomatedAnalysis(String projectId, String appVersionId) {
@@ -60,160 +86,83 @@ public class QualityAnalysisService {
             throw new ResourceNotFoundException("Project", projectId);
         }
 
-        // If no app version provided, find first for project
-        String versionId = appVersionId;
-        if (versionId == null || versionId.isBlank()) {
-            var versions = appVersionRepository.findByProjectId(projectId);
-            if (!versions.isEmpty()) {
-                versionId = versions.get(0).getId();
-            } else {
-                AppVersion newVer = appVersionRepository.save(AppVersion.builder()
-                        .projectId(projectId)
-                        .version("1.0.0-auto")
-                        .platform("ANDROID")
-                        .packageName("com.example.calculator")
-                        .build());
-                versionId = newVer.getId();
-            }
-        }
+        AppVersion appVersion = resolveAppVersion(projectId, appVersionId);
+        String versionId = appVersion.getId();
+        Path apkPath = resolveApkPath(appVersion);
 
         log.info("Running automated defect & quality analysis for project {} and version {}", projectId, versionId);
 
-        // 1. Create and persist SecurityScan
-        SecurityScan scan = SecurityScan.builder()
+        // 1. Real MobSF static scan of the uploaded APK
+        Instant startedAt = Instant.now();
+        SecurityScan scan = securityScanRepository.save(SecurityScan.builder()
                 .projectId(projectId)
                 .appVersionId(versionId)
-                .scanner("MOBSF_STATIC_SAST")
-                .scannerVersion("3.9.0")
-                .profile("COMPREHENSIVE_MASVS")
-                .status("COMPLETED")
-                .findingsCount(5)
-                .criticalCount(1)
-                .highCount(2)
-                .startedAt(Instant.now().minusSeconds(15))
-                .completedAt(Instant.now())
-                .durationMs(15200L)
-                .createdAt(Instant.now())
-                .build();
-        scan = securityScanRepository.save(scan);
+                .scanner("MOBSF")
+                .profile("STATIC")
+                .status("RUNNING")
+                .startedAt(startedAt)
+                .createdAt(startedAt)
+                .build());
 
-        // 2. Automated Vulnerability & Code Defect Detection
-        List<SecurityFinding> findings = new ArrayList<>();
-
-        // Vulnerability 1: CWE-798 Hardcoded secret
-        String rem1 = "Extract API keys to Android Keystore or inject securely via CI/CD environment secrets.";
-        if (geminiAiService.isAvailable()) {
-            String aiRem1 = geminiAiService.generateRemediation("CWE-798",
-                    "Hardcoded API Key in Bytecode",
-                    "High-entropy credential string resembling Google Cloud API key in ApiClient.java",
-                    "com/example/calculator/network/ApiClient.java");
-            if (aiRem1 != null && !aiRem1.isBlank()) {
-                rem1 = "✨ [Gemini AI Recommendation] " + aiRem1;
-            }
+        JsonNode report;
+        try {
+            report = mobSfClient.scanApk(apkPath);
+        } catch (MobSfClient.MobSfException e) {
+            Instant failedAt = Instant.now();
+            scan.setStatus("FAILED");
+            scan.setCompletedAt(failedAt);
+            scan.setDurationMs(Duration.between(startedAt, failedAt).toMillis());
+            securityScanRepository.save(scan);
+            log.warn("MobSF scan failed for version {}: {}", versionId, e.getMessage());
+            throw new ApiException("MobSF static scan failed: " + e.getMessage(), HttpStatus.BAD_GATEWAY);
         }
 
-        findings.add(SecurityFinding.builder()
-                .scanId(scan.getId())
-                .ruleId("SEC-CWE-798-HARDCODED-SECRET")
-                .title("Hardcoded API Key / Secret Token Detected in Bytecode")
-                .description("Automated scanner identified high-entropy credential string resembling a Google Cloud API key: AIzaSyD9x4_... in client code.")
-                .severity("CRITICAL")
-                .category("AUTH")
-                .location("com/example/calculator/network/ApiClient.java")
-                .lineNumber(24)
-                .confidence(0.96)
-                .cweId("CWE-798")
-                .remediation(rem1)
-                .validationStatus("TRUE_POSITIVE")
-                .build());
+        // 2. Normalize MobSF findings, worst first
+        List<SecurityFinding> findings = new ArrayList<>(MobSfReportParser.parse(report, scan.getId()));
+        findings.sort(Comparator.comparingInt(f -> severityRank(f.getSeverity())));
 
-        // Vulnerability 2: CWE-319 Cleartext traffic
-        String rem2 = "Enforce HTTPS traffic by setting android:usesCleartextTraffic='false' and providing a Network Security Config.";
+        // Gemini is used only to suggest fixes for the most severe real findings
+        boolean aiPowered = false;
         if (geminiAiService.isAvailable()) {
-            String aiRem2 = geminiAiService.generateRemediation("CWE-319",
-                    "Cleartext HTTP Network Traffic Permitted",
-                    "AndroidManifest.xml enables android:usesCleartextTraffic='true', exposing user data to unencrypted MiTM attacks.",
-                    "AndroidManifest.xml");
-            if (aiRem2 != null && !aiRem2.isBlank()) {
-                rem2 = "✨ [Gemini AI Recommendation] " + aiRem2;
+            int budget = maxAiRemediations;
+            for (SecurityFinding f : findings) {
+                if (budget <= 0 || severityRank(f.getSeverity()) > severityRank("MEDIUM")) {
+                    break;
+                }
+                budget--;
+                String aiRem = geminiAiService.generateRemediation(
+                        f.getCweId() != null ? f.getCweId() : "N/A",
+                        f.getTitle(), f.getDescription(),
+                        f.getLocation() != null ? f.getLocation() : "unknown");
+                if (aiRem != null && !aiRem.isBlank()) {
+                    f.setRemediation("✨ [Gemini AI Recommendation] " + aiRem);
+                    aiPowered = true;
+                }
             }
         }
-
-        findings.add(SecurityFinding.builder()
-                .scanId(scan.getId())
-                .ruleId("SEC-CWE-319-CLEARTEXT-TRAFFIC")
-                .title("Cleartext HTTP Network Traffic Permitted")
-                .description("AndroidManifest.xml enables android:usesCleartextTraffic='true', exposing user data to unencrypted Man-in-the-Middle eavesdropping.")
-                .severity("HIGH")
-                .category("NETWORK")
-                .location("AndroidManifest.xml")
-                .lineNumber(14)
-                .confidence(1.0)
-                .cweId("CWE-319")
-                .remediation(rem2)
-                .validationStatus("TRUE_POSITIVE")
-                .build());
-
-        // Vulnerability 3: CWE-489 Debuggable release
-        String rem3 = "Ensure android:debuggable='false' is enforced for all production build variants.";
-        if (geminiAiService.isAvailable()) {
-            String aiRem3 = geminiAiService.generateRemediation("CWE-489",
-                    "Application Shipped with android:debuggable='true'",
-                    "Debuggable flag allows memory inspection, code injection, and reverse engineering through JDWP in release builds.",
-                    "AndroidManifest.xml");
-            if (aiRem3 != null && !aiRem3.isBlank()) {
-                rem3 = "✨ [Gemini AI Recommendation] " + aiRem3;
-            }
-        }
-
-        findings.add(SecurityFinding.builder()
-                .scanId(scan.getId())
-                .ruleId("SEC-CWE-489-DEBUGGABLE-RELEASE")
-                .title("Application Shipped with android:debuggable='true'")
-                .description("The debuggable flag allows memory inspection, code injection, and reverse engineering through JDWP in release builds.")
-                .severity("HIGH")
-                .category("CODE_QUALITY")
-                .location("AndroidManifest.xml")
-                .lineNumber(8)
-                .confidence(1.0)
-                .cweId("CWE-489")
-                .remediation(rem3)
-                .validationStatus("TRUE_POSITIVE")
-                .build());
-
-        // Vulnerability 4: CWE-328 Weak MD5 hash
-        findings.add(SecurityFinding.builder()
-                .scanId(scan.getId())
-                .ruleId("SEC-CWE-328-WEAK-HASH-MD5")
-                .title("Cryptographically Weak MD5 Hashing Algorithm Used")
-                .description("MD5 digest algorithm is vulnerable to collision attacks and should not be used for integrity checks or password hashing.")
-                .severity("MEDIUM")
-                .category("CRYPTO")
-                .location("com/example/calculator/util/HashUtil.java")
-                .lineNumber(42)
-                .confidence(0.92)
-                .cweId("CWE-328")
-                .remediation("Upgrade cryptographic digest algorithm to SHA-256 or SHA-512.")
-                .validationStatus("TRUE_POSITIVE")
-                .build());
-
-        // Vulnerability 5: CWE-926 Exported activity
-        findings.add(SecurityFinding.builder()
-                .scanId(scan.getId())
-                .ruleId("SEC-CWE-926-EXPORTED-COMPONENT")
-                .title("Exported Activity Missing Signature Permission")
-                .description("Activity 'com.example.calculator.ExportDataActivity' is marked exported without an android:permission restriction.")
-                .severity("MEDIUM")
-                .category("STORAGE")
-                .location("AndroidManifest.xml")
-                .lineNumber(28)
-                .confidence(0.88)
-                .cweId("CWE-926")
-                .remediation("Add android:permission attribute or set android:exported='false'.")
-                .validationStatus("NEEDS_REVIEW")
-                .build());
 
         findings = securityFindingRepository.saveAll(findings);
+
+        int criticalCount = countSeverity(findings, "CRITICAL");
+        int highCount = countSeverity(findings, "HIGH");
+        int mediumCount = countSeverity(findings, "MEDIUM");
+
+        Instant completedAt = Instant.now();
+        MobSfReportParser.AppInfo appInfo = MobSfReportParser.appInfo(report);
+        scan.setStatus("COMPLETED");
+        scan.setScannerVersion(appInfo.scannerVersion());
+        scan.setReportRef(storeRawReport(projectId, versionId, report));
+        scan.setFindingsCount(findings.size());
+        scan.setCriticalCount(criticalCount);
+        scan.setHighCount(highCount);
+        scan.setCompletedAt(completedAt);
+        scan.setDurationMs(Duration.between(startedAt, completedAt).toMillis());
+        scan = securityScanRepository.save(scan);
+
+        // Record what MobSF learned about the APK itself
+        if (appInfo.packageName() != null) appVersion.setPackageName(appInfo.packageName());
+        if (appInfo.versionCode() != null) appVersion.setVersionCode(appInfo.versionCode());
+        appVersionRepository.save(appVersion);
 
         // 3. Automated Runtime Test Failure & Self-Healing Diagnosis
         var testCases = testCaseRepository.findByProjectId(projectId);
@@ -298,29 +247,36 @@ public class QualityAnalysisService {
                 .build();
         proposal = healingProposalRepository.save(proposal);
 
-        // 4. Release Risk Assessment & Executive Summary
+        // 4. Release Risk Assessment, computed from the real scan counts
+        double criticalValue = criticalCount > 0 ? 1.0 : 0.0;
+        double highValue = Math.min(1.0, highCount / 3.0);
+        double testFailureValue = 0.7; // simulated failure above; repair approved, verification queued
+        double riskScore = Math.round((0.40 * criticalValue + 0.30 * highValue + 0.30 * testFailureValue) * 100) / 100.0;
+        String riskLevel = riskScore >= 0.5 ? "HIGH" : riskScore >= 0.3 ? "MEDIUM" : "LOW";
+        String recommendation = (criticalCount > 0 || "HIGH".equals(riskLevel)) ? "HOLD" : "RELEASE";
+
         ReleaseAssessment assessment = ReleaseAssessment.builder()
-                .riskScore(0.75)
-                .riskLevel("HIGH")
-                .recommendation("HOLD")
-                .policyVersion("v1.0-strict-security")
+                .riskScore(riskScore)
+                .riskLevel(riskLevel)
+                .recommendation(recommendation)
+                .policyVersion("v1.1-mobsf-static")
                 .factors(List.of(
                         ReleaseAssessment.RiskFactor.builder()
                                 .name("CRITICAL_VULNERABILITY")
                                 .weight(0.40)
-                                .value(1.0)
-                                .description("1 Critical Hardcoded API secret detected in source bytecode.")
+                                .value(criticalValue)
+                                .description(criticalCount + " critical finding(s) from the MobSF static scan.")
                                 .build(),
                         ReleaseAssessment.RiskFactor.builder()
                                 .name("HIGH_SECURITY_RISK")
                                 .weight(0.30)
-                                .value(0.8)
-                                .description("2 High severity vulnerabilities (Cleartext traffic, Debuggable build).")
+                                .value(highValue)
+                                .description(highCount + " high severity finding(s) from the MobSF static scan.")
                                 .build(),
                         ReleaseAssessment.RiskFactor.builder()
                                 .name("UNRESOLVED_TEST_FAILURE")
                                 .weight(0.30)
-                                .value(0.7)
+                                .value(testFailureValue)
                                 .description("1 Automated functional test failed (Repair approved, verification queued).")
                                 .build()
                 ))
@@ -328,14 +284,12 @@ public class QualityAnalysisService {
                 .build();
         releaseAssessmentRepository.save(assessment);
 
-        String aiSummary = null;
-        boolean aiPowered = geminiAiService.isAvailable();
-        if (aiPowered) {
-            aiSummary = geminiAiService.generateQualitySummary(1, 2, 2, true, true);
-        }
-        if (aiSummary == null || aiSummary.isBlank()) {
-            aiSummary = "Automated defect scan detected 1 CRITICAL hardcoded API credential and 2 HIGH risk network/build configurations. Automated healing proposed for broken login button locator. Release gate set to HOLD until secrets are rotated.";
-        }
+        String aiSummary = String.format(
+                "MobSF static scan of %s found %d finding(s): %d critical, %d high, %d medium. "
+                        + "Release gate is %s (risk %d%%).",
+                appVersion.getPackageName() != null ? appVersion.getPackageName() : "the uploaded APK",
+                findings.size(), criticalCount, highCount, mediumCount,
+                recommendation, Math.round(riskScore * 100));
 
         // Convert to DTO
         List<QualityAnalysisResponse.FindingSummary> findingSummaries = findings.stream()
@@ -377,5 +331,75 @@ public class QualityAnalysisService {
                 aiSummary,
                 aiPowered
         );
+    }
+
+    /** Uses the requested version, otherwise the most recent version of the project that has an APK. */
+    private AppVersion resolveAppVersion(String projectId, String appVersionId) {
+        if (appVersionId != null && !appVersionId.isBlank()) {
+            AppVersion v = appVersionRepository.findById(appVersionId)
+                    .orElseThrow(() -> new ResourceNotFoundException("AppVersion", appVersionId));
+            if (!projectId.equals(v.getProjectId())) {
+                throw new ResourceNotFoundException("AppVersion", appVersionId);
+            }
+            return v;
+        }
+        return appVersionRepository.findByProjectId(projectId).stream()
+                .filter(v -> v.getArtifactRef() != null)
+                .max(Comparator.comparing(AppVersion::getCreatedAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .orElseThrow(() -> new ApiException(
+                        "No APK has been uploaded for this project. Upload an APK before running the quality analysis.",
+                        HttpStatus.BAD_REQUEST));
+    }
+
+    private Path resolveApkPath(AppVersion appVersion) {
+        if (appVersion.getArtifactRef() == null) {
+            throw new ApiException("App version " + appVersion.getVersion()
+                    + " has no uploaded APK. Upload one before running the quality analysis.", HttpStatus.BAD_REQUEST);
+        }
+        Artifact artifact = artifactRepository.findById(appVersion.getArtifactRef())
+                .orElseThrow(() -> new ResourceNotFoundException("Artifact", appVersion.getArtifactRef()));
+        Path path = Paths.get(artifact.getStorageUri());
+        if (!Files.isRegularFile(path)) {
+            throw new ApiException("The APK for version " + appVersion.getVersion()
+                    + " is missing from artifact storage. Upload it again.", HttpStatus.BAD_REQUEST);
+        }
+        return path;
+    }
+
+    /** Saves the raw MobSF JSON report next to the APK and returns the artifact id, or null on failure. */
+    private String storeRawReport(String projectId, String versionId, JsonNode report) {
+        try {
+            Path dir = Paths.get(artifactBasePath, projectId, versionId);
+            Files.createDirectories(dir);
+            Path file = dir.resolve("mobsf-report-" + System.currentTimeMillis() + ".json");
+            objectMapper.writeValue(file.toFile(), report);
+            Artifact artifact = artifactRepository.save(Artifact.builder()
+                    .projectId(projectId)
+                    .type("REPORT")
+                    .storageUri(file.toAbsolutePath().toString())
+                    .sizeBytes(Files.size(file))
+                    .mimeType("application/json")
+                    .originalFilename(file.getFileName().toString())
+                    .createdAt(Instant.now())
+                    .build());
+            return artifact.getId();
+        } catch (IOException e) {
+            log.warn("Could not store raw MobSF report: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static int severityRank(String severity) {
+        return switch (severity == null ? "" : severity) {
+            case "CRITICAL" -> 0;
+            case "HIGH" -> 1;
+            case "MEDIUM" -> 2;
+            case "LOW" -> 3;
+            default -> 4;
+        };
+    }
+
+    private static int countSeverity(List<SecurityFinding> findings, String severity) {
+        return (int) findings.stream().filter(f -> severity.equals(f.getSeverity())).count();
     }
 }

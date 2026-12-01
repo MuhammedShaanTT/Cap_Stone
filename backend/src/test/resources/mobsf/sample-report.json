@@ -1,0 +1,97 @@
+{
+  "version": "v4.0.7",
+  "title": "Static Analysis",
+  "file_name": "calculator.apk",
+  "app_name": "Calculator",
+  "package_name": "com.example.calculator",
+  "version_name": "2.1.0",
+  "version_code": "21",
+  "manifest_analysis": {
+    "manifest_findings": [
+      {
+        "rule": "android_debuggable",
+        "title": "Debug Enabled For App<br>[android:debuggable=true]",
+        "severity": "high",
+        "description": "Debugging was enabled on the app which makes it easier for reverse engineers to hook a debugger to it.",
+        "name": "Debug Enabled For App [android:debuggable=true]",
+        "component": []
+      },
+      {
+        "rule": "exported_activity",
+        "title": "<strong>Activity</strong> (com.example.calculator.ExportDataActivity) is not Protected.",
+        "severity": "warning",
+        "description": "An Activity is found to be shared with other apps on the device therefore leaving it accessible to any other application on the device.",
+        "name": "Activity is not Protected.",
+        "component": ["com.example.calculator.ExportDataActivity"]
+      },
+      {
+        "rule": "app_is_secure",
+        "title": "Nothing to see here",
+        "severity": "secure",
+        "description": "ok",
+        "component": []
+      }
+    ],
+    "manifest_summary": {"high": 1, "warning": 1, "info": 0, "suppressed": 0}
+  },
+  "code_analysis": {
+    "findings": {
+      "android_md5": {
+        "files": {"com/example/calculator/util/HashUtil.java": "42,57", "com/example/calculator/Other.java": "3"},
+        "metadata": {
+          "cvss": 7.4,
+          "cwe": "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
+          "masvs": "MSTG-CRYPTO-4",
+          "owasp-mobile": "M5: Insufficient Cryptography",
+          "ref": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x04g-Testing-Cryptography.md",
+          "description": "MD5 is a weak hash known to have hash collisions.",
+          "severity": "warning"
+        }
+      },
+      "android_hardcoded_key": {
+        "files": {"com/example/calculator/network/ApiClient.java": "24"},
+        "metadata": {
+          "cvss": 9.1,
+          "cwe": "CWE-798: Use of Hard-coded Credentials",
+          "masvs": "MSTG-STORAGE-14",
+          "ref": "https://example.org/ref",
+          "description": "Files may contain hardcoded sensitive information like usernames, passwords, keys etc.",
+          "severity": "high"
+        }
+      },
+      "android_logging": {
+        "files": {"com/example/calculator/MainActivity.java": "10"},
+        "metadata": {
+          "cvss": 7.5,
+          "cwe": "CWE-532: Insertion of Sensitive Information into Log File",
+          "description": "The App logs information. Sensitive information should never be logged.",
+          "severity": "info"
+        }
+      },
+      "android_safetynet": {
+        "files": {"com/example/calculator/Safe.java": "1"},
+        "metadata": {"description": "This app uses SafetyNet API.", "severity": "secure"}
+      }
+    },
+    "summary": {"high": 1, "warning": 1, "info": 1, "secure": 1}
+  },
+  "network_security": {
+    "network_findings": [
+      {"scope": ["*"], "description": "Base config is insecurely configured to permit clear text traffic to all domains.", "severity": "high"},
+      {"scope": ["example.com"], "description": "Domain config is securely configured.", "severity": "secure"}
+    ],
+    "network_summary": {}
+  },
+  "certificate_analysis": {
+    "certificate_info": "Binary is signed",
+    "certificate_findings": [
+      ["warning", "Application is signed with v1 signature scheme, making it vulnerable to Janus vulnerability on Android 5.0-8.0.", "Application vulnerable to Janus Vulnerability"],
+      ["info", "Application is signed with a code signing certificate", "Signed Application"]
+    ],
+    "certificate_summary": {}
+  },
+  "secrets": [
+    "\"google_api_key\" : \"AIzaSyD9x4_FAKEFAKEFAKE\"",
+    "\"firebase_database_url\" : \"https://calc.firebaseio.com\""
+  ]
+}

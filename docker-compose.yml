@@ -16,6 +16,20 @@ services:
       timeout: 5s
       retries: 5
 
+  mobsf:
+    # MobSF static analyzer used by POST /projects/{id}/run-quality-analysis
+    image: opensecurity/mobile-security-framework-mobsf:latest
+    container_name: maqp-mobsf
+    ports:
+      - "8001:8000"
+    environment:
+      # Must match MOBSF_API_KEY given to the backend
+      MOBSF_API_KEY: ${MOBSF_API_KEY:-maqp-local-mobsf-key}
+    volumes:
+      - mobsf_data:/home/mobsf/.MobSF
+
 volumes:
+  mobsf_data:
+    driver: local
   mongodb_data:
     driver: local

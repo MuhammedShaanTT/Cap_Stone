@@ -41,8 +41,8 @@ export default function DefectScanner({ projectId, onScanComplete }) {
         </span>
       </div>
       <p style={{ fontSize: '0.82rem', color: '#94a3b8', marginBottom: '1rem' }}>
-        Executes SAST static analysis for OWASP vulnerabilities and leverages <strong>Google Gemini 2.5 AI</strong> for
-        intelligent error remediation suggestions and failure diagnosis.
+        Runs a <strong>MobSF</strong> static scan of the latest uploaded APK and uses <strong>Google Gemini 2.5 AI</strong> for
+        fix suggestions and failure diagnosis.
       </p>
 
       <button
@@ -51,7 +51,7 @@ export default function DefectScanner({ projectId, onScanComplete }) {
         className="btn btn-sauce"
         style={{ width: '100%' }}
       >
-        {scanning ? '⚡ Gemini AI & SAST Scanning in Progress...' : '⚡ Trigger Automated Defect Analysis Now'}
+        {scanning ? '⚡ MobSF Scan in Progress (can take a few minutes)...' : '⚡ Trigger Automated Defect Analysis Now'}
       </button>
 
       {error && (
@@ -74,7 +74,7 @@ export default function DefectScanner({ projectId, onScanComplete }) {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
                 <span style={{ fontSize: '1.1rem' }}>✨</span>
-                <strong style={{ fontSize: '0.88rem', color: '#38bdf8' }}>Gemini AI Executive Quality Assessment:</strong>
+                <strong style={{ fontSize: '0.88rem', color: '#38bdf8' }}>Executive Quality Assessment:</strong>
               </div>
               <div style={{ fontSize: '0.82rem', color: '#e2e8f0', lineHeight: 1.6 }}>
                 {result.aiQualitySummary}
@@ -144,7 +144,7 @@ export default function DefectScanner({ projectId, onScanComplete }) {
             <div>
               <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Detected Security Defect Findings ({result.securityFindings.length})</span>
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Auto-scanned from Bytecode & Manifest</span>
+                <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Scanned by MobSF</span>
               </div>
               <div className="findings-list">
                 {result.securityFindings.map(f => {
@@ -156,7 +156,7 @@ export default function DefectScanner({ projectId, onScanComplete }) {
                         <span className={`severity-pill severity-${f.severity}`}>{f.severity}</span>
                       </div>
                       <div style={{ color: '#94a3b8', fontSize: '0.75rem', marginBottom: '0.4rem' }}>
-                        Location: <code style={{ color: '#60a5fa' }}>{f.location}</code> | CWE: <strong>{f.cweId}</strong>
+                        Location: <code style={{ color: '#60a5fa' }}>{f.location || 'n/a'}</code>{f.cweId && <> | CWE: <strong>{f.cweId}</strong></>}
                       </div>
                       <div style={{ color: '#cbd5e1', fontSize: '0.78rem', marginBottom: '0.5rem' }}>
                         {f.description}
