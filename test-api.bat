@@ -71,6 +71,9 @@ echo.
 
 REM ---- Step 5: Upload Dummy APK Artifact ----
 echo [5/10] Uploading Dummy APK Artifact...
+if not exist "test-data\sample-app-v1.0.0.apk" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\generate-sample-apks.ps1
+)
 curl.exe -s -X POST "%BASE_URL%/projects/%PROJECT_ID%/app-versions/%VERSION_ID%/upload" ^
   -H "Authorization: Bearer %TOKEN%" ^
   -F "file=@test-data\sample-app-v1.0.0.apk" ^

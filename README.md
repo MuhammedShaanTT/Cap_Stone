@@ -9,9 +9,14 @@
 The platform is equipped with an **autonomous in-memory MongoDB engine**. If no local or Docker MongoDB instance is running on port `27017`, the platform will **automatically initialize an embedded in-memory MongoDB instance on port 27017**. No installation or external services required!
 
 ### Prerequisites
-1. **Java 17+** (Installed: Temurin 17.0.17)
-2. **Maven 3.9+** (Installed: Apache Maven)
-3. *(Optional)* Docker Desktop or external MongoDB if you want persistent disk database storage.
+1. **Java 17+** (for example Temurin 17)
+2. **Maven 3.9+**
+3. **curl** (built into Windows 10+, macOS and most Linux distros)
+4. *(Optional)* **Node.js 18+**, only if you want to run or rebuild the React frontend.
+5. *(Optional)* Docker Desktop or external MongoDB if you want persistent disk database storage.
+6. *(macOS / Linux, optional)* `jq` or `python3`, used by `test-api.sh` to read JSON responses (macOS ships `python3` with the Xcode command line tools).
+
+The project runs on Windows, macOS and Linux. Every helper script has a Windows version (`.ps1` / `.bat`) and a macOS / Linux version (`.sh`).
 
 ---
 
@@ -19,7 +24,7 @@ The platform is equipped with an **autonomous in-memory MongoDB engine**. If no 
 You can start the platform with a single command:
 
 #### Option A: One-Click Startup Script (Recommended)
-In PowerShell or Command Prompt:
+**Windows** (PowerShell or Command Prompt):
 ```powershell
 # PowerShell:
 .\start.ps1
@@ -28,9 +33,20 @@ In PowerShell or Command Prompt:
 start.bat
 ```
 
+**macOS / Linux** (Terminal):
+```bash
+./start.sh
+```
+If you get `permission denied`, run `chmod +x start.sh test-api.sh scripts/*.sh` once.
+
+The scripts run the fat JAR if it has been built, otherwise they fall back to `mvn spring-boot:run`.
+
 #### Option B: Run Executable Fat JAR Directly
-The fat JAR with the complete Sauce Labs-inspired UI is pre-compiled:
-```powershell
+`backend/target/` is gitignored, so build the JAR once after cloning, then run it (same commands on every OS):
+```bash
+cd backend
+mvn -DskipTests package
+cd ..
 java -jar backend/target/platform-0.1.0-SNAPSHOT.jar
 ```
 
@@ -71,7 +87,7 @@ Once running, the application pre-seeds:
 
 ## 🎨 Modular Frontend (`frontend/`)
 
-The frontend is organized into its own dedicated [`frontend`](file:///c:/Users/shaha/capstone/frontend) directory, broken down **module-by-module** with a component-based React architecture:
+The frontend is organized into its own dedicated [`frontend`](frontend) directory, broken down **module-by-module** with a component-based React architecture:
 
 - **`frontend/src/components/Navbar/`**: Sticky enterprise header, mega-menus, mobile navigation drawer.
 - **`frontend/src/components/Hero/`**: Hero section with live preview tab switcher and telemetry mockups.
@@ -88,48 +104,63 @@ The frontend is organized into its own dedicated [`frontend`](file:///c:/Users/s
 - **`frontend/src/styles/`**: Sauce Labs design tokens (`tokens.css`) and global base styles (`base.css`).
 
 ### Running the Frontend in Dev Mode (Hot Reloading)
-```powershell
+```bash
 cd frontend
-npm.cmd run dev
+npm install        # first time only
+npm run dev        # on Windows PowerShell, use npm.cmd if script execution blocks npm
 ```
 Starts Vite on **`http://localhost:3000`** with automatic API reverse-proxy to `http://localhost:8080`.
 
 ### Syncing Builds to Spring Boot
-```powershell
+```bash
 cd frontend
-npm.cmd run sync-backend
+npm run sync-backend   # npm.cmd on Windows PowerShell if needed
 ```
 
 ---
 
 ## 🧪 Testing the Program with Dummy Files
 
-We have created ready-to-use dummy files in the [`test-data`](file:///c:/Users/shaha/capstone/test-data) directory:
+The [`test-data`](test-data) directory holds the sample files used by the demo.
 
-| Dummy File | Purpose | What It Tests |
+> **Sample APKs are generated, not committed.** `.gitignore` excludes every `*.apk`, so a fresh clone has no APK files. Generate safe placeholder APKs with:
+>
+> ```bash
+> ./scripts/generate-sample-apks.sh          # macOS / Linux
+> .\scripts\generate-sample-apks.ps1         # Windows PowerShell
+> ```
+>
+> Each one is a tiny ZIP with a text `AndroidManifest.xml` and no code, so it cannot be installed or run. The backend only stores the upload and computes its SHA-256, which is all the demo needs. `test-api.*` creates them automatically if they are missing. To test with a real app, use any APK you built or trust yourself.
+
+| File | Purpose | What It Tests |
 |---|---|---|
-| `test-data/defect-test-app.apk` | Target Mobile App Binary | APK binary upload, SHA-256 integrity calculation, SAST security vulnerability scan |
+| `test-data/defect-test-app.apk` *(generated)* | Target Mobile App Binary | APK binary upload, SHA-256 integrity calculation, SAST security vulnerability scan |
 | `test-data/defect-test-log.txt` | Appium & Crash Execution Log | AI root cause analysis, stack trace parsing, failure classification |
-| `test-data/sample-app-v1.0.0.apk` | Baseline App Version | Version registration and artifact linking |
-| `test-data/sample-app-v2.0.0.apk` | Upgraded App Version | Locator change detection and AI self-healing proposal |
+| `test-data/sample-app-v1.0.0.apk` *(generated)* | Baseline App Version | Version registration and artifact linking |
+| `test-data/sample-app-v2.0.0.apk` *(generated)* | Upgraded App Version | Locator change detection and AI self-healing proposal |
 | `test-data/sample-test-cases.json` | 5 Mobile Test Cases | Structured test authoring (preconditions, steps, expected results) |
 | `test-data/sample-security-report.json` | MobSF Static Audit | CWE vulnerability categorization and risk scoring |
 
 ### Automated Test Execution
-Run the automated prototype verification script:
+With the platform running, run the automated prototype verification script:
 
 ```powershell
-# In PowerShell:
+# Windows PowerShell:
 .\test-api.ps1
 
-# Or in Command Prompt:
+# Windows Command Prompt:
 test-api.bat
 ```
 
-This runs 11 automated verification checks and asserts that every subsystem is operating at 100% capacity.
+```bash
+# macOS / Linux:
+./test-api.sh                         # or ./test-api.sh http://other-host:8080
+```
+
+This runs 11 end-to-end API checks (health, auth, project, app version, APK upload, test case, test run, pipeline run, security scan, dashboard) and stops at the first failure.
 
 ### VS Code REST Client / IntelliJ HTTP Client
-You can also use [`test-api.http`](file:///c:/Users/shaha/capstone/test-api.http) to click-and-run individual API requests directly in your IDE.
+You can also use [`test-api.http`](test-api.http) to click-and-run individual API requests directly in your IDE. Generate the sample APKs first, because the upload request reads `test-data/sample-app-v1.0.0.apk`.
 
 ---
 
