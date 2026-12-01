@@ -36,6 +36,8 @@ app:
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-2.5-flash}
+    # Gemini only writes fix suggestions for the N most severe MobSF findings per scan
+    max-remediations: ${GEMINI_MAX_REMEDIATIONS:8}
 
   # Appium
   appium:
@@ -50,7 +52,9 @@ app:
   scanners:
     mobsf:
       url: ${MOBSF_URL:http://localhost:8001}
-      api-key: ${MOBSF_API_KEY:}
+      # Same default as docker-compose.yml so `docker compose up mobsf` works out of the box
+      api-key: ${MOBSF_API_KEY:maqp-local-mobsf-key}
+      scan-timeout-seconds: ${MOBSF_SCAN_TIMEOUT:600}
     zap:
       url: ${ZAP_URL:http://localhost:8090}
       api-key: ${ZAP_API_KEY:}

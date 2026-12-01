@@ -12,6 +12,16 @@ The platform is equipped with an **autonomous in-memory MongoDB engine**. If no 
 1. **Java 17+** (Installed: Temurin 17.0.17)
 2. **Maven 3.9+** (Installed: Apache Maven)
 3. *(Optional)* Docker Desktop or external MongoDB if you want persistent disk database storage.
+4. **MobSF** for the quality analysis security scan (see below). Docker is the easiest way to run it.
+
+### Security scanning with MobSF
+`POST /api/v1/projects/{id}/run-quality-analysis` runs a real [MobSF](https://github.com/MobSF/Mobile-Security-Framework-MobSF) static scan of the APK uploaded for the project, so upload an APK first. Start MobSF with:
+```powershell
+docker compose up -d mobsf
+```
+It listens on `http://localhost:8001` with the API key `maqp-local-mobsf-key`, which the backend uses by default. To use another MobSF instance, set `MOBSF_URL` and `MOBSF_API_KEY` for the backend. If MobSF is not reachable the endpoint returns `502` and the scan is stored as `FAILED`; it never falls back to sample findings.
+
+Gemini (`GEMINI_API_KEY`) is optional and is only used to write fix suggestions for the most severe MobSF findings (`GEMINI_MAX_REMEDIATIONS`, default 8). It does not create findings.
 
 ---
 
@@ -155,7 +165,7 @@ You can also use [`test-api.http`](file:///c:/Users/shaha/capstone/test-api.http
 | `GET`  | `/api/v1/projects/{id}/pipeline-runs` | List CI/CD pipeline runs |
 | `POST` | `/api/v1/projects/{id}/security-scans` | Queue security vulnerability scan |
 | `GET`  | `/api/v1/projects/{id}/security-scans` | List security scans |
-| `POST` | `/api/v1/projects/{id}/run-quality-analysis` | **Automated Defect & Self-Healing Analysis** (Scans CWEs & generates locator fix) |
+| `POST` | `/api/v1/projects/{id}/run-quality-analysis` | **Automated Defect & Self-Healing Analysis** (MobSF static scan of the uploaded APK, Gemini fix suggestions, locator fix) |
 | `GET`  | `/api/v1/projects/{id}/dashboard` | Aggregated metrics & quality analytics |
 | `GET`  | `/swagger-ui.html` | Swagger UI documentation |
 | `GET`  | `/actuator/health` | Spring Boot Actuator Health Check |
