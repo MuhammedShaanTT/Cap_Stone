@@ -37,9 +37,21 @@ app:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-2.5-flash}
 
-  # Appium
+  # Appium (used by the test run worker when app.runner.executor=appium)
   appium:
     server-url: ${APPIUM_URL:http://localhost:4723}
+    device-name: ${APPIUM_DEVICE_NAME:Android Emulator}
+    udid: ${APPIUM_UDID:}
+    platform-version: ${APPIUM_PLATFORM_VERSION:}
+    element-timeout-seconds: ${APPIUM_ELEMENT_TIMEOUT_SECONDS:10}
+
+  # Background job runner: picks up QUEUED test runs and executes them
+  runner:
+    enabled: ${RUNNER_ENABLED:true}
+    executor: ${RUNNER_EXECUTOR:appium}          # appium | dry-run (validate steps, no device)
+    poll-interval-ms: ${RUNNER_POLL_INTERVAL_MS:2000}
+    max-concurrent-runs: ${RUNNER_MAX_CONCURRENT_RUNS:1}
+    max-run-duration-seconds: ${RUNNER_MAX_RUN_DURATION_SECONDS:900}
 
   # Artifact Storage
   artifacts:

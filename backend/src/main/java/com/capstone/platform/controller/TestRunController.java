@@ -42,6 +42,12 @@ public class TestRunController {
         return ResponseEntity.ok(testRunService.getTestRunsByTestCase(testCaseId));
     }
 
+    @PostMapping("/api/v1/test-runs/{testRunId}/cancel")
+    @Operation(summary = "Cancel a test run that is still QUEUED")
+    public ResponseEntity<TestRunResponse> cancelTestRun(@PathVariable String testRunId) {
+        return ResponseEntity.ok(testRunService.cancelTestRun(testRunId));
+    }
+
     @GetMapping("/api/v1/test-runs/{testRunId}")
     @Operation(summary = "Get test run details and status by ID")
     public ResponseEntity<TestRunResponse> getTestRun(@PathVariable String testRunId) {

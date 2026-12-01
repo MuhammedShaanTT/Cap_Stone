@@ -2,28 +2,39 @@ package com.capstone.platform.service;
 
 import com.capstone.platform.dto.testrun.CreateTestRunRequest;
 import com.capstone.platform.dto.testrun.TestRunResponse;
+import com.capstone.platform.exception.ApiException;
 import com.capstone.platform.exception.ResourceNotFoundException;
 import com.capstone.platform.model.TestRun;
 import com.capstone.platform.repository.TestCaseRepository;
 import com.capstone.platform.repository.TestRunRepository;
+import com.capstone.platform.runner.PipelineRunAggregator;
+import com.capstone.platform.runner.TestRunQueue;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
 
 /**
- * TestRun service — create and list test runs under a test case.
+ * TestRun service — queue, list and cancel test runs. Execution happens asynchronously in
+ * {@link com.capstone.platform.runner.TestRunWorker}.
  */
 @Service
 public class TestRunService {
 
     private final TestRunRepository testRunRepository;
     private final TestCaseRepository testCaseRepository;
+    private final TestRunQueue testRunQueue;
+    private final PipelineRunAggregator pipelineRunAggregator;
 
     public TestRunService(TestRunRepository testRunRepository,
-                          TestCaseRepository testCaseRepository) {
+                          TestCaseRepository testCaseRepository,
+                          TestRunQueue testRunQueue,
+                          PipelineRunAggregator pipelineRunAggregator) {
         this.testRunRepository = testRunRepository;
         this.testCaseRepository = testCaseRepository;
+        this.testRunQueue = testRunQueue;
+        this.pipelineRunAggregator = pipelineRunAggregator;
     }
 
     public TestRunResponse createTestRun(String testCaseId, CreateTestRunRequest request) {
@@ -36,13 +47,25 @@ public class TestRunService {
                 .appVersionId(request.appVersionId())
                 .pipelineRunId(request.pipelineRunId())
                 .status("QUEUED")
-                .startedAt(Instant.now())
-                .executedBy(request.executedBy())
+                .queuedAt(Instant.now())
                 .environment(request.environment())
                 .build();
 
         testRun = testRunRepository.save(testRun);
+        pipelineRunAggregator.refresh(testRun.getPipelineRunId());
         return toResponse(testRun);
+    }
+
+    /** Cancels a run that has not started yet. Running runs cannot be cancelled. */
+    public TestRunResponse cancelTestRun(String testRunId) {
+        TestRun existing = testRunRepository.findById(testRunId)
+                .orElseThrow(() -> new ResourceNotFoundException("TestRun", testRunId));
+        TestRun cancelled = testRunQueue.cancel(testRunId)
+                .orElseThrow(() -> new ApiException("Only QUEUED test runs can be cancelled; this run is "
+                        + testRunRepository.findById(testRunId).map(TestRun::getStatus).orElse(existing.getStatus()),
+                        HttpStatus.CONFLICT));
+        pipelineRunAggregator.refresh(cancelled.getPipelineRunId());
+        return toResponse(cancelled);
     }
 
     public List<TestRunResponse> getTestRunsByTestCase(String testCaseId) {
@@ -64,6 +87,7 @@ public class TestRunService {
                 tr.getAppVersionId(),
                 tr.getPipelineRunId(),
                 tr.getStatus(),
+                tr.getQueuedAt(),
                 tr.getStartedAt(),
                 tr.getCompletedAt(),
                 tr.getDurationMs(),
@@ -71,7 +95,8 @@ public class TestRunService {
                 tr.getErrorType(),
                 tr.getArtifactRefs(),
                 tr.getExecutedBy(),
-                tr.getEnvironment()
+                tr.getEnvironment(),
+                tr.getStepResults()
         );
     }
 }

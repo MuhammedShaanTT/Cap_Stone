@@ -1,5 +1,7 @@
 package com.capstone.platform.dto.testrun;
 
+import com.capstone.platform.model.TestRun.StepResult;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -12,6 +14,7 @@ public record TestRunResponse(
         String appVersionId,
         String pipelineRunId,
         String status,
+        Instant queuedAt,
         Instant startedAt,
         Instant completedAt,
         Long durationMs,
@@ -19,5 +22,6 @@ public record TestRunResponse(
         String errorType,
         List<String> artifactRefs,
         String executedBy,
-        String environment
+        String environment,
+        List<StepResult> stepResults
 ) {}

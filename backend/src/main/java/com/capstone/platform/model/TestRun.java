@@ -37,6 +37,7 @@ public class TestRun {
     @Builder.Default
     private String status = "QUEUED"; // QUEUED, RUNNING, PASSED, FAILED, ERROR, CANCELLED
 
+    private Instant queuedAt;
     private Instant startedAt;
     private Instant completedAt;
     private Long durationMs;
@@ -49,4 +50,20 @@ public class TestRun {
 
     private String executedBy;        // Worker/agent identifier
     private String environment;       // Device/emulator info
+
+    @Builder.Default
+    private List<StepResult> stepResults = List.of(); // per-step outcome, filled by the runner
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class StepResult {
+        private int order;
+        private String action;
+        private String target;
+        private String status;        // PASSED, FAILED, SKIPPED
+        private Long durationMs;
+        private String message;
+    }
 }

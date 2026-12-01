@@ -11,7 +11,9 @@ public record CreateTestRunRequest(
 
         String pipelineRunId,
 
+        /** Ignored: the runner records which worker executed the run. Kept for API compatibility. */
         String executedBy,
 
+        /** Optional label for the requested environment; replaced by the real device description once the run executes. */
         String environment
 ) {}
