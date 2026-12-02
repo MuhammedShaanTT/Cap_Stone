@@ -22,7 +22,7 @@ export default function LoginPage() {
     setErrorMsg('');
     try {
       await login(demoEmail, 'password123');
-      notifySuccess(`Signed in as ${demoEmail}`, 'Signed in');
+      notifySuccess(demoEmail, 'Signed in');
       navigate(redirectPath, { replace: true });
     } catch (err) {
       const msg = err.message || 'Failed to authenticate demo user';
@@ -41,7 +41,7 @@ export default function LoginPage() {
 
     try {
       await login(email.trim(), password);
-      notifySuccess(`Signed in as ${email}`, 'Signed in');
+      notifySuccess(email, 'Signed in');
       navigate(redirectPath, { replace: true });
     } catch (err) {
       let msg = err.message || 'Could not sign in';

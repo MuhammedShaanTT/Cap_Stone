@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { projectService } from '../services/projectService';
 import { useToast } from '../context/ToastContext';
-import { Search, X } from 'lucide-react';
+import { RefreshCw, Search, X } from 'lucide-react';
 import { humanize } from '../utils/format';
 import './TestCasesPage.css';
 
@@ -61,8 +61,8 @@ export default function TestCasesPage() {
           <Link to={`/app/projects/${projectId}/versions`} className="btn btn-secondary">
             Upload a new version
           </Link>
-          <button onClick={loadTestCases} className="btn btn-secondary">
-            Refresh
+          <button onClick={loadTestCases} className="btn btn-secondary" title="Reload test cases" aria-label="Reload test cases">
+            <RefreshCw size={16} />
           </button>
         </div>
       </div>
