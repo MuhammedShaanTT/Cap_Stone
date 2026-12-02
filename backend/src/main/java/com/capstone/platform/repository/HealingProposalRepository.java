@@ -11,4 +11,7 @@ public interface HealingProposalRepository extends MongoRepository<HealingPropos
     List<HealingProposal> findByAnalysisId(String analysisId);
     List<HealingProposal> findByTestCaseId(String testCaseId);
     List<HealingProposal> findByStatus(String status);
+    List<HealingProposal> findByProjectIdOrderByCreatedAtDesc(String projectId);
+    List<HealingProposal> findByAppVersionIdOrderByCreatedAtDesc(String appVersionId);
+    List<HealingProposal> findByTestRunId(String testRunId);
 }

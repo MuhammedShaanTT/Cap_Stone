@@ -5,6 +5,7 @@ import com.capstone.platform.runner.execution.AppiumProperties;
 import com.capstone.platform.runner.execution.AppiumTestExecutor;
 import com.capstone.platform.runner.execution.DryRunTestExecutor;
 import com.capstone.platform.runner.execution.TestExecutor;
+import com.capstone.platform.runner.healing.HealingProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -18,7 +19,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @Configuration
 @EnableScheduling
-@EnableConfigurationProperties({RunnerProperties.class, AppiumProperties.class})
+@EnableConfigurationProperties({RunnerProperties.class, AppiumProperties.class, HealingProperties.class})
 public class RunnerConfig {
 
     @Bean
@@ -31,10 +32,11 @@ public class RunnerConfig {
     @ConditionalOnMissingBean(TestExecutor.class)
     public TestExecutor testExecutor(RunnerProperties runnerProperties,
                                      AppiumDriverFactory driverFactory,
-                                     AppiumProperties appiumProperties) {
+                                     AppiumProperties appiumProperties,
+                                     HealingProperties healingProperties) {
         return switch (runnerProperties.getExecutor().trim().toLowerCase()) {
             case "dry-run", "dryrun" -> new DryRunTestExecutor();
-            case "appium" -> new AppiumTestExecutor(driverFactory, appiumProperties);
+            case "appium" -> new AppiumTestExecutor(driverFactory, appiumProperties, healingProperties);
             default -> throw new IllegalStateException("Unknown app.runner.executor '"
                     + runnerProperties.getExecutor() + "' (use 'appium' or 'dry-run')");
         };

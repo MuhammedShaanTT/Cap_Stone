@@ -228,7 +228,10 @@ and `uiautomator=…` are also accepted.
 | `GET`  | `/api/v1/projects/{id}/pipeline-runs` | List CI/CD pipeline runs |
 | `POST` | `/api/v1/projects/{id}/security-scans` | Queue security vulnerability scan |
 | `GET`  | `/api/v1/projects/{id}/security-scans` | List security scans |
-| `POST` | `/api/v1/projects/{id}/run-quality-analysis` | **Automated Defect & Self-Healing Analysis** (MobSF static scan of the uploaded APK, Gemini fix suggestions, locator fix) |
+| `POST` | `/api/v1/projects/{id}/run-quality-analysis` | **Automated Defect Analysis** (MobSF static scan of the uploaded APK, Gemini fix suggestions, latest real test results and healing proposal for the version) |
+| `GET`  | `/api/v1/projects/{id}/healing-proposals` | Self-healing proposals with ranked candidates, confidence and audit trail ([docs/self-healing.md](docs/self-healing.md)) |
+| `POST` | `/api/v1/healing-proposals/{id}/approve` | Apply a verified locator repair to the test case |
+| `POST` | `/api/v1/healing-proposals/{id}/reject` | Reject a repair; the test case stays unchanged |
 | `GET`  | `/api/v1/projects/{id}/dashboard` | Aggregated metrics & quality analytics |
 | `GET`  | `/swagger-ui.html` | Swagger UI documentation |
 | `GET`  | `/actuator/health` | Spring Boot Actuator Health Check |
