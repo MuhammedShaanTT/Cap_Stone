@@ -4,6 +4,7 @@ import './ExplorationViewer.css';
 
 const OUTCOME_LABEL = {
   NAVIGATED: 'opened',
+  CHANGED: 'changed something on the screen',
   NO_CHANGE: 'no change',
   LEFT_APP: 'left the app',
   TAP_FAILED: 'tap failed',

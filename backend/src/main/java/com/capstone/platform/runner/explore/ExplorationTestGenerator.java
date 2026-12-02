@@ -368,8 +368,11 @@ public class ExplorationTestGenerator {
      * Replays the proposed steps on the screen map. Checks on unknown elements are dropped, text
      * checks keep their value only when it is exactly what the screen showed, and the test is cut
      * at the first step whose effect was never observed (unknown element, unexplored tap, back from
-     * a screen where back was not tried, swipes). Returns the steps kept, or an empty list when
-     * nothing worth running is left.
+     * a screen where back was not tried, swipes). Once something was typed or toggled, the texts
+     * recorded while exploring may no longer be what the app shows (a player's name typed on one
+     * screen shows up in the score on the next), so later text checks only check the element is
+     * there, apart from the exact text typed into a field. Returns the steps kept, or an empty list
+     * when nothing worth running is left.
      */
     List<TestStep> validate(ScreenMap map, JsonNode proposed) {
         List<TestStep> out = new ArrayList<>();
@@ -377,6 +380,8 @@ public class ExplorationTestGenerator {
         String at = "S1";
         String cameFrom = null;
         boolean backReturns = false;
+        boolean stateChanged = false;
+        java.util.Map<String, String> typed = new java.util.HashMap<>();
         int actions = 0;
         loop:
         for (JsonNode st : proposed) {
@@ -397,9 +402,17 @@ public class ExplorationTestGenerator {
                     }
                     Optional<Element> e = find(screen, target);
                     if (e.isEmpty()) continue;
-                    String keep = "ASSERT".equals(action) && value != null && e.get().getText() != null
-                            && value.trim().equals(e.get().getText().trim()) && isStatic(e.get().getText())
-                            && !e.get().getLocator().startsWith("text=") ? e.get().getText() : null;
+                    String keep = null;
+                    if ("ASSERT".equals(action) && value != null) {
+                        String typedHere = typed.get(at + "|" + e.get().getLocator());
+                        if (typedHere != null) {
+                            keep = value.equals(typedHere) ? typedHere : null;
+                        } else if (!stateChanged && e.get().getText() != null
+                                && value.trim().equals(e.get().getText().trim()) && isStatic(e.get().getText())
+                                && !e.get().getLocator().startsWith("text=")) {
+                            keep = e.get().getText();
+                        }
+                    }
                     out.add(step(action, e.get().getLocator(), keep, desc));
                 }
                 case "CLICK" -> {
@@ -413,8 +426,9 @@ public class ExplorationTestGenerator {
                             cameFrom = at;
                             backReturns = opened && t.isBackReturns();
                             at = t.getToScreen();
+                            typed.clear(); // fields typed into stay behind on the old screen
                         }
-                        case "NO_CHANGE" -> { /* same screen */ }
+                        case "CHANGED", "NO_CHANGE" -> stateChanged = true; // same screen, maybe a toggle
                         default -> { break loop; }
                     }
                     out.add(step("CLICK", e.get().getLocator(), null, desc));
@@ -425,6 +439,8 @@ public class ExplorationTestGenerator {
                     if (e.isEmpty() || !e.get().isEditable() || value == null) break loop;
                     String v = value.length() > 100 ? value.substring(0, 100) : value;
                     out.add(step("TYPE", e.get().getLocator(), v, desc));
+                    typed.put(at + "|" + e.get().getLocator(), v);
+                    stateChanged = true;
                     actions++;
                 }
                 case "BACK" -> {
@@ -528,10 +544,12 @@ public class ExplorationTestGenerator {
                 - Every test starts on screen S1 right after a fresh launch.
                 - Only use a locator listed for the screen the app is on at that step, copied exactly.
                 - CLICK only taps listed in observedTaps for that screen; the app is then on the "opens" screen
-                  (NAVIGATED) or the same screen (NO_CHANGE).
+                  (NAVIGATED) or the same screen (CHANGED: something on it changed, like a toggle; NO_CHANGE).
                 - BACK only right after a tap whose backReturns is true.
                 - Actions: CLICK target | TYPE target value (editable elements only) | ASSERT target [value]
                   (value must be the exact text shown, or omit it) | WAIT target | BACK. No SWIPE.
+                - Texts in the map were read before anything was typed or toggled. After a TYPE or a CHANGED
+                  tap, give ASSERT no value, except the exact text you typed on the field you typed it into.
                 - End every test with an ASSERT or WAIT on the screen it ends on.
 
                 Return only JSON: {"testCases":[{"name":"...","category":"FUNCTIONAL|SMOKE|REGRESSION",

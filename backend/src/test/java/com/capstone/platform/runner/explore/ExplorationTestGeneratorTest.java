@@ -172,6 +172,33 @@ class ExplorationTestGeneratorTest {
     }
 
     @Test
+    void afterTypingTextChecksOnlyCheckTheElementIsThere() {
+        // On the real app Gemini typed "Alice" as player 1, started the game and expected the score
+        // label's text from exploring (" Player 1: 0"); the board showed " Alice: 0".
+        String answer = """
+                {"testCases":[
+                  {"name":"Named players","steps":[
+                    {"action":"CLICK","target":"%1$s:id/twoplayer"},
+                    {"action":"ASSERT","target":"%1$s:id/secondPlayer1","value":"Player 2"},
+                    {"action":"TYPE","target":"%1$s:id/firstPlayer1","value":"Alice"},
+                    {"action":"ASSERT","target":"%1$s:id/firstPlayer1","value":"Alice"},
+                    {"action":"ASSERT","target":"%1$s:id/secondPlayer1","value":"Player 2"},
+                    {"action":"CLICK","target":"%1$s:id/imgstart1"},
+                    {"action":"ASSERT","target":"%1$s:id/player1Score","value":" Player 1: 0"}]}
+                ]}""".formatted(FakeApp.PKG);
+        ExplorationTestGenerator gen = new ExplorationTestGenerator(p -> answer, "m", 10_000);
+
+        TestCase named = byName(gen.generate(exploration, version, "Tic Tac Toe", 20), "Named players");
+
+        List<String> steps = named.getSteps().stream()
+                .map(st -> st.getAction() + " " + st.getTarget().substring(st.getTarget().indexOf('/') + 1)
+                        + (st.getValue() != null ? " = " + st.getValue() : ""))
+                .toList();
+        assertEquals(List.of("CLICK twoplayer", "ASSERT secondPlayer1 = Player 2", "TYPE firstPlayer1 = Alice",
+                "ASSERT firstPlayer1 = Alice", "ASSERT secondPlayer1", "CLICK imgstart1", "ASSERT player1Score"), steps);
+    }
+
+    @Test
     void geminiFailuresJustMeanNoExtraTests() {
         ExplorationTestGenerator broken = new ExplorationTestGenerator(p -> "not json", "m", 10_000);
         ExplorationTestGenerator down = new ExplorationTestGenerator(p -> null, "m", 10_000);

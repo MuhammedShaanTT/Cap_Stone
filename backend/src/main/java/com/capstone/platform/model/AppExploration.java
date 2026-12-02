@@ -112,7 +112,10 @@ public class AppExploration {
         private String label;
         /** Destination screen key, or null when nothing changed or the app was left. */
         private String toScreen;
-        /** NAVIGATED, NO_CHANGE, LEFT_APP, TAP_FAILED */
+        /**
+         * NAVIGATED (another screen), CHANGED (same screen, something on it changed: a toggle, a
+         * selection), NO_CHANGE, LEFT_APP or TAP_FAILED.
+         */
         private String outcome;
         /** For a tap that opened a new screen: whether pressing back returned to {@code fromScreen}. */
         private boolean backReturns;

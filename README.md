@@ -237,7 +237,8 @@ Uploading a real APK starts automatic testing; nothing else needs to be clicked:
    are marked *Not tested*.
 2. **Explore the app** on the emulator (`runner/explore/AppExplorer`). It installs the APK fresh,
    waits past splash, promo and ad screens, then taps each promising element on the first screen
-   and on the screens those taps open (two levels deep, at most 15 taps, about 2 to 5 minutes).
+   and on the screens those taps open (two levels deep, at most 15 taps and 4 per screen below the
+   first, about 3 minutes).
    It records every screen with its elements, a screenshot and what each tap did. Things that
    would leave the app or spend money (*rate*, *share*, *more games*, *buy*, *remove ads*, ads,
    text fields) are never tapped.
@@ -262,6 +263,7 @@ responding" dialog, and retries a session once when the low-memory killer stops 
 | `AUTOTEST_ENABLED` | `true` | Turn automatic testing off (uploads then only store the APK) |
 | `AUTOTEST_ON_UPLOAD` | `true` | Start automatic testing when an APK is uploaded |
 | `AUTOTEST_MAX_TAPS` | `15` | Taps while exploring, over all screens |
+| `AUTOTEST_MAX_TAPS_PER_SCREEN` | `4` | Taps on each screen below the first (buttons first, toggles last) |
 | `AUTOTEST_MAX_DEPTH` | `2` | `1` = only the first screen's buttons, `2` = also the screens they open |
 | `AUTOTEST_MAX_TEST_CASES` | `10` | Test cases written per upload |
 | `AUTOTEST_LAUNCH_TIMEOUT_SECONDS` | `60` | Wait for the first screen and for promo screens to close |

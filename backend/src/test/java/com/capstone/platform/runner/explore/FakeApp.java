@@ -45,6 +45,8 @@ class FakeApp implements ExploreSession {
     boolean circleFirst;
     boolean altPieces;
     boolean swapped;
+    /** Make the toggles clickable buttons (tried first by the explorer) instead of image views. */
+    boolean toggleButtonsFirst;
     final Map<String, Runnable> effects = new HashMap<>();
 
     /** A full-screen ad from an ad SDK: it opens after these "screen|locator" taps and closes on back. */
@@ -113,13 +115,14 @@ class FakeApp implements ExploreSession {
 
     List<Node> nodes(String screen) {
         if (realTwoPlayer && "twoPlayer".equals(screen)) {
+            String toggle = toggleButtonsFirst ? "android.widget.ImageButton" : "android.widget.ImageView";
             return List.of(
                     new Node("android.widget.EditText", "firstPlayer1", swapped ? "Player 2" : "Player 1", true),
                     new Node("android.widget.EditText", "secondPlayer1", swapped ? "Player 1" : "Player 2", true),
-                    new Node("android.widget.ImageView", circleFirst ? "firstMoveCross1" : "firstMoveCircle1", null, true),
+                    new Node(toggle, circleFirst ? "firstMoveCross1" : "firstMoveCircle1", null, true),
                     new Node("android.widget.ImageView", circleFirst ? "firstMoveCircleSelected1" : "firstMoveCrossSelected1", null, false),
-                    new Node("android.widget.ImageView", "swap1", null, true),
-                    new Node("android.widget.ImageView", altPieces ? "piecesdef1" : "piecesalt1", null, true),
+                    new Node(toggle, "swap1", null, true),
+                    new Node(toggle, altPieces ? "piecesdef1" : "piecesalt1", null, true),
                     new Node("android.widget.ImageView", altPieces ? "piecealtsel1" : "piecedefsel1", null, false),
                     new Node("android.widget.ImageButton", "imgback1", null, true),
                     new Node("android.widget.ImageButton", "imgstart1", null, true));

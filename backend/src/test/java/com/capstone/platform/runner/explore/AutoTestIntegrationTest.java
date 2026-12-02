@@ -13,6 +13,7 @@ import com.capstone.platform.repository.PipelineRunRepository;
 import com.capstone.platform.repository.ProjectRepository;
 import com.capstone.platform.repository.TestCaseRepository;
 import com.capstone.platform.repository.TestRunRepository;
+import com.capstone.platform.runner.PipelineRunAggregator;
 import com.capstone.platform.runner.device.DeviceManager;
 import com.capstone.platform.runner.device.DeviceStatus;
 import com.capstone.platform.service.AppVersionService;
@@ -88,6 +89,7 @@ class AutoTestIntegrationTest {
     @Autowired TestRunRepository testRuns;
     @Autowired PipelineRunRepository pipelines;
     @Autowired AppExplorationRepository explorations;
+    @Autowired PipelineRunAggregator aggregator;
     @Autowired MockMvc mvc;
 
     private Project project;
@@ -156,6 +158,21 @@ class AutoTestIntegrationTest {
 
         assertEquals("ARCHIVED", testCases.findById(oldGenerated.getId()).orElseThrow().getStatus());
         assertEquals("APPROVED", testCases.findById(handWritten.getId()).orElseThrow().getStatus());
+
+        // When the last run finishes, the version says how it went instead of "queued".
+        for (int i = 0; i < runs.size(); i++) {
+            TestRun r = runs.get(i);
+            r.setStatus(i == 0 ? "FAILED" : "PASSED");
+            testRuns.save(r);
+            aggregator.refresh(pipeline.getId());
+            if (i < runs.size() - 1) {
+                assertEquals("QUEUED", versions.findById(v.getId()).orElseThrow().getAutoTestStatus());
+            }
+        }
+        AppVersion done = versions.findById(v.getId()).orElseThrow();
+        assertEquals("COMPLETED", done.getAutoTestStatus());
+        assertEquals((runs.size() - 1) + " of " + runs.size() + " tests passed on the emulator; 1 failed."
+                + " Open the test runs to see which step failed.", done.getAutoTestMessage());
     }
 
     @Test

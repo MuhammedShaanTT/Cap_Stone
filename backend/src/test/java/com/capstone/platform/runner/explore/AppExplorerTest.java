@@ -184,10 +184,27 @@ class AppExplorerTest {
         assertEquals("COMPLETED", exp.getStatus(), exp.getErrorMessage());
         assertEquals(List.of("Welcome", "One Player", "Two Player", "Options", "Tic Tac Toe Board"),
                 exp.getScreens().stream().map(Screen::getTitle).toList(), "toggled states are not new screens");
-        assertEquals("NO_CHANGE", find(exp, "S3", id("firstMoveCircle1")).getOutcome());
-        assertEquals("NO_CHANGE", find(exp, "S3", id("swap1")).getOutcome());
-        assertEquals("NO_CHANGE", find(exp, "S3", id("piecesalt1")).getOutcome());
         assertEquals("S1", find(exp, "S3", id("imgback1")).getToScreen());
+        assertEquals("S5", find(exp, "S3", id("imgstart1")).getToScreen(), "buttons are tried before toggles");
+        assertEquals("CHANGED", find(exp, "S3", id("firstMoveCircle1")).getOutcome());
+        assertEquals("CHANGED", find(exp, "S3", id("swap1")).getOutcome());
+        assertTrue(exp.getTransitions().stream().noneMatch(t -> t.getLocator().equals(id("piecesalt1"))),
+                "at most 4 taps per screen below the first");
+        assertTrue(app.circleFirst);
+    }
+
+    @Test
+    void comingBackAfterTogglesWereRememberedStillWorks() {
+        // Toggles first and a generous per-screen limit: by the time the explorer comes back for
+        // "back" and "start", two remembered toggles make Two Player look different.
+        props.setMaxTapsPerScreen(10);
+        FakeApp app = new FakeApp(ticker).useRealTwoPlayer();
+        app.toggleButtonsFirst = true;
+
+        AppExploration exp = explore(app);
+
+        assertEquals("CHANGED", find(exp, "S3", id("firstMoveCircle1")).getOutcome());
+        assertEquals("CHANGED", find(exp, "S3", id("piecesalt1")).getOutcome());
         assertEquals("S5", find(exp, "S3", id("imgstart1")).getToScreen(),
                 "start is still tapped although two toggles are remembered by then");
         assertTrue(app.circleFirst && app.altPieces);

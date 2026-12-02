@@ -211,7 +211,13 @@ public class AppExplorer {
                 List<Candidate> candidates = candidates(snap.hierarchy(), parentSnap == null ? null : parentSnap.hierarchy());
                 runLog.info("Screen " + screen.getKey() + " '" + screen.getTitle() + "': " + candidates.size()
                         + " element(s) worth tapping");
+                int tapsHere = 0;
                 for (Candidate c : candidates) {
+                    if (screen.getDepth() > 0 && tapsHere >= props.getMaxTapsPerScreen()) {
+                        runLog.info("  " + props.getMaxTapsPerScreen() + " taps on " + screen.getKey()
+                                + " is enough, moving on");
+                        break;
+                    }
                     if (taps >= props.getMaxTaps()) {
                         runLog.info("Tap limit (" + props.getMaxTaps() + ") reached, stopping exploration");
                         break outer;
@@ -231,6 +237,7 @@ public class AppExplorer {
                         runLog.info("  " + c.locator() + " is no longer on " + screen.getKey() + ", skipping it");
                         continue;
                     }
+                    tapsHere++;
                     current = tapAndRecord(screen, snap, current, c, queue);
                 }
             }
@@ -258,9 +265,14 @@ public class AppExplorer {
                 exp.getTransitions().add(transition(screen.getKey(), c, null, "LEFT_APP"));
                 return after;
             }
-            if (matches(after, before)) {
-                runLog.info(same(after, before) ? "  screen did not change" : "  same screen, something on it changed");
+            if (same(after, before)) {
+                runLog.info("  screen did not change");
                 exp.getTransitions().add(transition(screen.getKey(), c, null, "NO_CHANGE"));
+                return after;
+            }
+            if (sameScreenNewState(after, before)) {
+                runLog.info("  same screen, something on it changed");
+                exp.getTransitions().add(transition(screen.getKey(), c, null, "CHANGED"));
                 return after;
             }
             Transition t = transition(screen.getKey(), c, null, "NAVIGATED");
@@ -602,6 +614,7 @@ public class AppExplorer {
         int[] screen = screenSize(h);
         long screenArea = (long) screen[0] * screen[1];
         Map<String, Candidate> out = new LinkedHashMap<>();
+        Map<String, Integer> rank = new java.util.HashMap<>();
         List<int[]> unlabeledClickables = new ArrayList<>();
         for (UiNode n : h.nodes()) {
             if (!n.clickable() || !n.enabled() || !n.displayed() || n.isTextInput()) continue;
@@ -614,7 +627,7 @@ public class AppExplorer {
             }
             if (parent != null && !absent(locator, parent)) continue;
             if (skip(label(n), n.resourceIdLocalName())) continue;
-            out.putIfAbsent(locator, new Candidate(locator, label(n)));
+            if (out.putIfAbsent(locator, new Candidate(locator, label(n))) == null) rank.put(locator, tapRank(n));
         }
         // A clickable row often has no text itself but contains a label: tapping the label taps the row.
         for (UiNode n : h.nodes()) {
@@ -626,7 +639,25 @@ public class AppExplorer {
             if (skip(n.text(), n.resourceIdLocalName())) continue;
             out.putIfAbsent(locator, new Candidate(locator, n.text()));
         }
-        return new ArrayList<>(out.values());
+        // Buttons usually lead somewhere and on/off controls rarely do: with a few taps per screen,
+        // try buttons first and toggles last (screen order otherwise).
+        List<Candidate> ordered = new ArrayList<>(out.values());
+        ordered.sort(java.util.Comparator.comparingInt(c -> rank.getOrDefault(c.locator(), 1)));
+        return ordered;
+    }
+
+    private static final Set<String> BUTTON_CLASSES = Set.of("Button", "ImageButton", "MaterialButton",
+            "AppCompatButton", "AppCompatImageButton", "FloatingActionButton", "ExtendedFloatingActionButton");
+    private static final Set<String> TOGGLE_CLASSES = Set.of("CheckBox", "Switch", "SwitchCompat",
+            "SwitchMaterial", "RadioButton", "ToggleButton", "CheckedTextView", "SeekBar", "MaterialCheckBox",
+            "MaterialRadioButton", "MaterialSwitch", "AppCompatCheckBox", "AppCompatRadioButton");
+
+    /** 0 for buttons, 2 for checkboxes, switches and the like, 1 for anything else that is clickable. */
+    private static int tapRank(UiNode n) {
+        String cls = n.simpleClass();
+        if (cls == null) return 1;
+        if (BUTTON_CLASSES.contains(cls)) return 0;
+        return TOGGLE_CLASSES.contains(cls) ? 2 : 1;
     }
 
     private boolean skip(String label, String idName) {

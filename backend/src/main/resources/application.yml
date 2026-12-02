@@ -72,6 +72,7 @@ app:
     enabled: ${AUTOTEST_ENABLED:true}
     on-upload: ${AUTOTEST_ON_UPLOAD:true}
     max-taps: ${AUTOTEST_MAX_TAPS:15}            # taps while exploring, over all screens
+    max-taps-per-screen: ${AUTOTEST_MAX_TAPS_PER_SCREEN:4}   # on each screen below the first
     max-depth: ${AUTOTEST_MAX_DEPTH:2}           # 1 = first screen only, 2 = also the screens it opens
     max-test-cases: ${AUTOTEST_MAX_TEST_CASES:10}
     launch-timeout-seconds: ${AUTOTEST_LAUNCH_TIMEOUT_SECONDS:60}
