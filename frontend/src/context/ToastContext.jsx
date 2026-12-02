@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
+import { CircleCheck, CircleX, Info, TriangleAlert, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
@@ -35,7 +36,7 @@ export function ToastProvider({ children }) {
     return addToast({ title, message, type: 'warning', duration: 5000 });
   }, [addToast]);
 
-  const notifyInfo = useCallback((message, title = 'Notice') => {
+  const notifyInfo = useCallback((message, title = '') => {
     return addToast({ title, message, type: 'info' });
   }, [addToast]);
 
@@ -57,10 +58,10 @@ export function ToastProvider({ children }) {
         {toasts.map((toast) => (
           <div key={toast.id} className={`meta-toast meta-toast-${toast.type}`}>
             <div className="meta-toast-icon">
-              {toast.type === 'success' && '🛡️'}
-              {toast.type === 'error' && '🚨'}
-              {toast.type === 'warning' && '⚠️'}
-              {toast.type === 'info' && 'ℹ️'}
+              {toast.type === 'success' && <CircleCheck size={16} />}
+              {toast.type === 'error' && <CircleX size={16} />}
+              {toast.type === 'warning' && <TriangleAlert size={16} />}
+              {toast.type === 'info' && <Info size={16} />}
             </div>
             <div className="meta-toast-content">
               {toast.title && <div className="meta-toast-title">{toast.title}</div>}
@@ -71,7 +72,7 @@ export function ToastProvider({ children }) {
               className="meta-toast-close"
               aria-label="Close notification"
             >
-              ✕
+              <X size={14} />
             </button>
           </div>
         ))}

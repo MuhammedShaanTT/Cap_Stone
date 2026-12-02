@@ -19,7 +19,7 @@ export default function ProjectSettingsPage() {
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
-      notifySuccess('Project configuration updated', 'Settings Saved');
+      notifySuccess('Project saved', 'Saved');
     }, 600);
   };
 
@@ -34,15 +34,15 @@ export default function ProjectSettingsPage() {
     <div className="meta-settings-page">
       <div className="meta-page-header">
         <div>
-          <h1 className="meta-page-title">Project Configuration & Policy</h1>
+          <h1 className="meta-page-title">Settings</h1>
           <p className="meta-page-sub">
-            Manage target metadata, OWASP release compliance policies, and team access.
+            Name and describe this project.
           </p>
         </div>
       </div>
 
       <div className="meta-settings-card">
-        <h3 className="meta-settings-section-title">General Project Details</h3>
+        <h3 className="meta-settings-section-title">Project</h3>
         <form onSubmit={handleSave} className="meta-settings-form">
           <div className="meta-form-group">
             <label>Project ID</label>
@@ -50,12 +50,12 @@ export default function ProjectSettingsPage() {
               type="text"
               value={projectId}
               disabled
-              className="meta-input code-font"
+              className="meta-input meta-mono"
             />
           </div>
 
           <div className="meta-form-group">
-            <label>Project Name</label>
+            <label>Name</label>
             <input
               type="text"
               value={name}
@@ -66,7 +66,7 @@ export default function ProjectSettingsPage() {
           </div>
 
           <div className="meta-form-group">
-            <label>Description & Scope</label>
+            <label>Description</label>
             <textarea
               rows={3}
               value={desc}
@@ -77,7 +77,7 @@ export default function ProjectSettingsPage() {
 
           <div>
             <button type="submit" disabled={saving} className="btn btn-primary">
-              {saving ? 'Saving...' : 'Save Configuration Changes'}
+              {saving ? 'Saving…' : 'Save changes'}
             </button>
           </div>
         </form>
@@ -85,14 +85,14 @@ export default function ProjectSettingsPage() {
 
       {/* Danger Zone */}
       <div className="meta-settings-card meta-danger-zone">
-        <h3 className="meta-settings-section-title" style={{ color: 'var(--verdict-threat)' }}>
-          Danger Zone
+        <h3 className="meta-settings-section-title">
+          Delete project
         </h3>
-        <p style={{ fontSize: '0.82rem', color: 'var(--meta-text-muted)', marginBottom: '1rem' }}>
-          Deleting or archiving this project will disassociate historical SAST scans and synthesized test suites.
+        <p className="meta-settings-note">
+          Its versions, test cases, runs and scans will no longer be linked to a project.
         </p>
         <button onClick={handleDelete} className="btn btn-danger">
-          Archive or Remove Project
+          Delete project
         </button>
       </div>
     </div>

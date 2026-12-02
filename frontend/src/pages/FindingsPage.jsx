@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { qualityService } from '../services/qualityService';
 import { useToast } from '../context/ToastContext';
+import { Download, RefreshCw, Search, X } from 'lucide-react';
+import { humanize } from '../utils/format';
 import './FindingsPage.css';
 
 export default function FindingsPage() {
@@ -41,10 +43,10 @@ export default function FindingsPage() {
       const next = new Set(prev);
       if (next.has(findingId)) {
         next.delete(findingId);
-        notifyInfo('Marked finding as OPEN');
+        notifyInfo('Finding reopened');
       } else {
         next.add(findingId);
-        notifySuccess('Marked finding as FALSE POSITIVE', 'Status Updated');
+        notifySuccess('Marked as a false positive', 'Finding updated');
       }
       return next;
     });
@@ -52,7 +54,7 @@ export default function FindingsPage() {
 
   const handleExportCsv = () => {
     if (findings.length === 0) {
-      notifyInfo('No findings to export.');
+      notifyInfo('No findings to export');
       return;
     }
 
@@ -75,7 +77,7 @@ export default function FindingsPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    notifySuccess('Exported findings to CSV file', 'Download Started');
+    notifySuccess('Findings saved as CSV', 'Exported');
   };
 
   const filtered = findings.filter((f) => {
@@ -100,17 +102,17 @@ export default function FindingsPage() {
       {/* Header */}
       <div className="meta-page-header">
         <div>
-          <h1 className="meta-page-title">Security & Defect Findings Explorer</h1>
+          <h1 className="meta-page-title">Findings</h1>
           <p className="meta-page-sub">
-            Findings from the prototype quality analysis (generated sample OWASP Mobile findings), with Gemini AI remediation guidance when an API key is configured.
+            Security issues from the scans of this project, with suggested fixes. Mark the ones that do not apply as false positives.
           </p>
         </div>
         <div className="meta-header-actions">
           <button onClick={handleExportCsv} className="btn btn-secondary">
-            📥 Export CSV
+            <Download size={16} /> Export CSV
           </button>
-          <button onClick={loadFindings} className="btn btn-primary">
-            ⚡ Rescan Defect Scanner
+          <button onClick={loadFindings} className="btn btn-secondary" title="Reload findings" aria-label="Reload findings">
+            <RefreshCw size={16} />
           </button>
         </div>
       </div>
@@ -118,10 +120,10 @@ export default function FindingsPage() {
       {/* Filter and Search Bar */}
       <div className="meta-findings-filter-bar">
         <div className="meta-findings-search">
-          <span className="meta-search-icon">🔍</span>
+          <Search size={16} className="meta-search-icon" />
           <input
             type="text"
-            placeholder="Search by CWE, title, package, or class name..."
+            placeholder="Search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="meta-input"
@@ -134,7 +136,7 @@ export default function FindingsPage() {
             onChange={(e) => setSeverityFilter(e.target.value)}
             className="meta-input"
           >
-            <option value="ALL">All Severities</option>
+            <option value="ALL">All severities</option>
             <option value="CRITICAL">Critical</option>
             <option value="HIGH">High</option>
             <option value="MEDIUM">Medium</option>
@@ -146,9 +148,9 @@ export default function FindingsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="meta-input"
           >
-            <option value="ALL">All Statuses</option>
+            <option value="ALL">All statuses</option>
             <option value="OPEN">Open</option>
-            <option value="FALSE_POSITIVE">False Positive</option>
+            <option value="FALSE_POSITIVE">False positive</option>
           </select>
         </div>
       </div>
@@ -158,16 +160,15 @@ export default function FindingsPage() {
         {loading ? (
           <div className="meta-loading-box">
             <div className="meta-spinner" />
-            <div>Auditing security defect repository...</div>
+            <div>Loading findings</div>
           </div>
         ) : filtered.length === 0 ? (
           <div className="meta-widget-empty">
-            <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🛡️</div>
-            <h3>No findings match criteria</h3>
+            <h3>{findings.length === 0 ? 'No findings yet' : 'Nothing matches'}</h3>
             <p style={{ marginTop: '4px' }}>
               {findings.length === 0
-                ? 'No vulnerabilities recorded. Trigger a scan from the Vulnerability Scans tab.'
-                : 'Try adjusting your search or severity filter.'}
+                ? 'Run a scan on the Security scans page.'
+                : 'Try another search or filter.'}
             </p>
           </div>
         ) : (
@@ -175,12 +176,12 @@ export default function FindingsPage() {
             <table className="meta-table">
               <thead>
                 <tr>
-                  <th>SEVERITY</th>
-                  <th>CWE IDENTIFIER</th>
-                  <th>DEFECT TITLE</th>
-                  <th>FILE / CODE LOCATION</th>
-                  <th>STATUS</th>
-                  <th>ACTIONS</th>
+                  <th>Severity</th>
+                  <th>CWE</th>
+                  <th>Issue</th>
+                  <th>Location</th>
+                  <th>Status</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -190,39 +191,39 @@ export default function FindingsPage() {
                     <tr key={f.id}>
                       <td>
                         <span className={`pill ${f.severity === 'CRITICAL' ? 'pill-threat' : f.severity === 'HIGH' ? 'pill-warning' : 'pill-info'}`}>
-                          {f.severity}
+                          {humanize(f.severity)}
                         </span>
                       </td>
                       <td>
-                        <span className="code-font meta-cwe-pill">CWE-{f.cweId}</span>
+                        <span className="meta-mono">CWE-{f.cweId}</span>
                       </td>
                       <td>
                         <strong className="meta-finding-table-title">{f.title}</strong>
                       </td>
                       <td>
-                        <code className="code-font meta-loc-code">{f.location}</code>
+                        <code className="meta-mono meta-muted">{f.location}</code>
                       </td>
                       <td>
                         {isFp ? (
-                          <span className="pill pill-warning">FALSE POSITIVE</span>
+                          <span className="pill pill-info">False positive</span>
                         ) : (
-                          <span className="pill pill-threat">OPEN</span>
+                          <span className="pill pill-warning">Open</span>
                         )}
                       </td>
                       <td>
-                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                        <div className="meta-row-actions">
                           <button
                             onClick={() => setSelectedFinding(f)}
-                            className="btn btn-outline btn-sm"
+                            className="btn btn-secondary btn-sm"
                           >
-                            Inspect
+                            Details
                           </button>
                           <button
                             onClick={() => toggleFalsePositive(f.id)}
                             className="btn btn-secondary btn-sm"
                             title={isFp ? 'Unmark false positive' : 'Mark as false positive'}
                           >
-                            {isFp ? 'Unmark FP' : 'Mark FP'}
+                            {isFp ? 'Reopen' : 'False positive'}
                           </button>
                         </div>
                       </td>
@@ -241,40 +242,34 @@ export default function FindingsPage() {
           <div className="meta-modal-card meta-finding-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="meta-modal-header">
               <div className="meta-modal-title">
-                <span>🛡️</span> Defect Analysis: {selectedFinding.title}
+                {selectedFinding.title}
               </div>
-              <button className="meta-modal-close" onClick={() => setSelectedFinding(null)}>
-                ✕
+              <button className="meta-modal-close" onClick={() => setSelectedFinding(null)} aria-label="Close">
+                <X size={16} />
               </button>
             </div>
 
             <div className="meta-drawer-body">
               <div className="meta-drawer-meta-row">
                 <span className={`pill ${selectedFinding.severity === 'CRITICAL' ? 'pill-threat' : 'pill-warning'}`}>
-                  SEVERITY: {selectedFinding.severity}
+                  {humanize(selectedFinding.severity)}
                 </span>
                 <span className="pill pill-info">CWE-{selectedFinding.cweId}</span>
-                <span className="pill pill-clean">CONFIDENCE: 98%</span>
               </div>
 
               <div className="meta-drawer-section">
-                <h4>Vulnerability Location</h4>
-                <code className="code-font meta-drawer-code-loc">{selectedFinding.location}</code>
+                <h4>Location</h4>
+                <code className="meta-drawer-code-loc">{selectedFinding.location}</code>
               </div>
 
               <div className="meta-drawer-section">
-                <h4>Description & Threat Vector</h4>
+                <h4>What it means</h4>
                 <p className="meta-drawer-desc-text">{selectedFinding.description}</p>
               </div>
 
               <div className="meta-drawer-section">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
-                  <span>🧠</span>
-                  <h4 style={{ margin: 0, color: 'var(--meta-cyan)' }}>
-                    Google Gemini 2.5 Flash Remediation Proposal
-                  </h4>
-                </div>
-                <div className="meta-remediation-box code-font">
+                <h4>Suggested fix</h4>
+                <div className="meta-remediation-box">
                   {selectedFinding.remediation}
                 </div>
               </div>
@@ -283,9 +278,9 @@ export default function FindingsPage() {
             <div className="meta-modal-footer">
               <button
                 onClick={() => toggleFalsePositive(selectedFinding.id)}
-                className="btn btn-outline"
+                className="btn btn-secondary"
               >
-                {falsePositives.has(selectedFinding.id) ? 'Re-open Defect' : 'Mark as False Positive'}
+                {falsePositives.has(selectedFinding.id) ? 'Reopen' : 'Mark as false positive'}
               </button>
               <button onClick={() => setSelectedFinding(null)} className="btn btn-primary">
                 Done

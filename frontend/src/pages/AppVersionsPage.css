@@ -1,46 +1,203 @@
-/* ==========================================================================
-   METADEFENDER APP VERSIONS & DROPZONE PAGE STYLES
-   ========================================================================== */
+/* App versions: upload card and versions table */
 .meta-versions-page {
-  max-width: 1200px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 16px;
 }
 
-/* Dropzone Card */
-.meta-dropzone-card {
-  background: var(--meta-bg-card);
-  border: 1px solid var(--meta-border-subtle);
+.meta-dropzone-card,
+.meta-versions-inventory-card {
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  box-shadow: var(--meta-shadow-md);
-}
-
-.meta-dropzone-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.25rem;
-  border-bottom: 1px solid var(--meta-border);
-  padding-bottom: 0.75rem;
-}
-
-.meta-dropzone-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  padding: 20px;
 }
 
 .meta-dropzone-config-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
+  gap: 16px;
+  margin-top: 16px;
+}
+.meta-dropzone-config-row .meta-form-group {
+  margin-bottom: 0;
+}
+
+.meta-drop-target {
+  margin-top: 16px;
+  min-height: 148px;
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
+.meta-drop-target strong {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meta-drop-target:hover,
+.meta-drop-target.drag-active {
+  border-color: var(--text-muted);
+  background: var(--surface-deep);
+}
+.meta-drop-target.has-file {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.meta-drop-target.has-file svg {
+  color: var(--accent);
+}
+.meta-drop-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.meta-dropzone-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.meta-dropzone-buttons {
+  display: flex;
+  gap: 8px;
+}
+.meta-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.meta-checkbox-label input {
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+.meta-upload-success-card {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-deep);
+  border: 1px solid var(--hairline);
+}
+.meta-success-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.meta-success-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meta-success-title svg {
+  color: var(--positive);
+}
+.meta-success-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.meta-sha-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+}
+.meta-sha-code {
+  font-size: 12px;
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+
+.meta-copy-btn,
+.meta-copy-icon-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+.meta-copy-btn:hover,
+.meta-copy-icon-btn:hover {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.meta-generating-loader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+}
+
+.meta-inventory-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.meta-table-version {
+  color: var(--text-primary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.meta-table-sha-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.meta-autotest-cell {
+  min-width: 200px;
+  max-width: 320px;
+}
+.meta-autotest-msg {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.meta-autotest-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.meta-autotest-link:hover {
+  text-decoration: underline;
 }
 
 @media (max-width: 768px) {
@@ -48,262 +205,3 @@
     grid-template-columns: 1fr;
   }
 }
-
-.meta-dropzone-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.meta-dropzone-field label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--meta-text-secondary);
-}
-
-/* Drop target box */
-.meta-drop-target {
-  background: var(--meta-bg-surface);
-  border: 2px dashed var(--meta-border-subtle);
-  border-radius: var(--radius-md);
-  padding: 2.25rem 1.5rem;
-  text-align: center;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.meta-drop-target:hover,
-.meta-drop-target.drag-active {
-  border-color: var(--meta-cyan);
-  background: rgba(0, 210, 255, 0.04);
-  box-shadow: var(--meta-shadow-cyan);
-}
-
-.meta-drop-icon {
-  font-size: 2.5rem;
-  line-height: 1;
-}
-
-.meta-drop-prompt {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.95rem;
-  color: #fff;
-}
-
-.meta-drop-sub {
-  font-size: 0.75rem;
-  color: var(--meta-text-muted);
-}
-
-.meta-ai-toggle-box {
-  background: linear-gradient(90deg, rgba(0, 102, 245, 0.1), rgba(0, 210, 255, 0.05));
-  border: 1px solid rgba(0, 210, 255, 0.25);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem 1rem;
-  margin: 1rem 0;
-}
-
-.meta-checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 0.8rem;
-  color: #fff;
-  cursor: pointer;
-  user-select: none;
-}
-
-.meta-checkbox-label input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--meta-cyan);
-  cursor: pointer;
-}
-
-.meta-dropzone-action-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-/* Success Card */
-.meta-upload-success-card {
-  margin-top: 1.25rem;
-  background: var(--meta-bg-surface);
-  border: 1px solid var(--verdict-clean-border);
-  border-left: 4px solid var(--verdict-clean);
-  border-radius: var(--radius-sm);
-  padding: 1rem 1.25rem;
-}
-
-.meta-success-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.5rem;
-}
-
-.meta-success-title {
-  font-weight: 700;
-  font-size: 0.88rem;
-  color: var(--verdict-clean);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.meta-success-details {
-  font-size: 0.8rem;
-  color: var(--meta-text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.meta-sha-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.meta-sha-code {
-  color: var(--meta-cyan);
-  background: #020612;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.76rem;
-  word-break: break-all;
-}
-
-.meta-copy-btn {
-  background: var(--meta-bg-elevated);
-  border: 1px solid var(--meta-border);
-  color: var(--meta-text-secondary);
-  font-size: 0.72rem;
-  padding: 2px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.meta-copy-btn:hover {
-  color: #fff;
-  border-color: var(--meta-blue-light);
-}
-
-.meta-generating-loader {
-  background: var(--meta-bg-card);
-  border: 1px solid var(--meta-blue-light);
-  border-radius: var(--radius-md);
-  padding: 1.5rem;
-  text-align: center;
-  margin-top: 1rem;
-}
-
-/* Inventory Table */
-.meta-versions-inventory-card {
-  background: var(--meta-bg-card);
-  border: 1px solid var(--meta-border);
-  border-radius: var(--radius-lg);
-  padding: 1.25rem;
-}
-
-.meta-inventory-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.meta-inventory-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.meta-table-wrap {
-  overflow-x: auto;
-}
-
-.meta-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.82rem;
-}
-
-.meta-table th {
-  background: var(--meta-bg-surface);
-  color: var(--meta-text-dim);
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.65rem 0.85rem;
-  border-bottom: 1px solid var(--meta-border);
-}
-
-.meta-table td {
-  padding: 0.75rem 0.85rem;
-  border-bottom: 1px solid var(--meta-border);
-  color: var(--meta-text-secondary);
-}
-
-.meta-table tr:hover td {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.meta-table-version {
-  color: #fff;
-  font-size: 0.88rem;
-}
-
-.meta-pkg-name {
-  color: var(--meta-blue-light);
-  font-size: 0.75rem;
-}
-
-.meta-table-sha-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.meta-sha-short {
-  color: var(--meta-text-muted);
-}
-
-.meta-copy-icon-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 0.8rem;
-  color: var(--meta-text-dim);
-}
-.meta-copy-icon-btn:hover {
-  color: #fff;
-}
-
-/* Automatic testing column */
-.meta-autotest-cell { min-width: 200px; max-width: 320px; }
-.meta-autotest-msg {
-  margin-top: 0.35rem;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--meta-text-muted);
-  white-space: normal;
-}
-.meta-autotest-link {
-  display: inline-block;
-  margin-top: 0.3rem;
-  font-size: 0.75rem;
-  color: var(--meta-cyan);
-}
-.meta-row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }

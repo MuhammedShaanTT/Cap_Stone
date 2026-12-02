@@ -1,72 +1,109 @@
 /* ==========================================================================
-   METADEFENDER CYBERSECURITY DESIGN SYSTEM TOKENS
-   Inspired by OPSWAT MetaDefender Enterprise & Zero-Trust Cloud Architecture
+   Design tokens
+   Direction (worked out with the unslop skill by @heydamir, CC BY 4.0):
+   - Product: upload an Android APK and the platform explores it on an
+     emulator, writes tests from its real screens, runs them and scans it.
+   - Character: exact, watchful, unhurried.
+   - World: a test bench at night, an instrument with a live device on it.
+   - Moments: the exploration screen map and the pass count.
+   - Signature: the small live device dot (emulator ready / busy / down).
+   Palette "Graphite night": one grey ramp, one green accent.
    ========================================================================== */
 :root {
-  /* Brand Primary & Cyber Accents */
-  --meta-blue: #0066f5;
-  --meta-blue-hover: #0052cc;
-  --meta-blue-light: #38bdf8;
-  --meta-blue-subtle: rgba(0, 102, 245, 0.12);
-  --meta-blue-glow: rgba(0, 102, 245, 0.35);
+  /* Neutral ramp */
+  --surface-deep: #0f0f10;
+  --surface-page: #141415;
+  --surface-card: #19191b;
+  --surface-raised: #232325;
+  --surface-hover: #2a2a2d;
+  --hairline: rgba(237, 237, 237, 0.08);
+  --hairline-strong: rgba(237, 237, 237, 0.14);
 
-  --meta-cyan: #00d2ff;
-  --meta-cyan-subtle: rgba(0, 210, 255, 0.12);
+  --text-primary: #ededed;
+  --text-secondary: #a1a1a6;
+  --text-muted: #85858b;
 
-  /* Verdict & Threat Posture Colors */
-  --verdict-clean: #00e676;
-  --verdict-clean-bg: rgba(0, 230, 118, 0.12);
-  --verdict-clean-border: rgba(0, 230, 118, 0.3);
+  /* One accent */
+  --accent: #3ecf8e;
+  --accent-ink: #0b1a12;
+  --accent-soft: rgba(62, 207, 142, 0.12);
 
-  --verdict-threat: #ff3366;
-  --verdict-threat-bg: rgba(255, 51, 102, 0.15);
-  --verdict-threat-border: rgba(255, 51, 102, 0.35);
+  /* Semantic, toned to sit in the ramp */
+  --positive: #4cc38a;
+  --positive-soft: rgba(76, 195, 138, 0.12);
+  --negative: #e5484d;
+  --negative-soft: rgba(229, 72, 77, 0.12);
+  --caution: #d9a441;
+  --caution-soft: rgba(217, 164, 65, 0.12);
 
-  --verdict-warning: #ffaa00;
-  --verdict-warning-bg: rgba(255, 170, 0, 0.14);
-  --verdict-warning-border: rgba(255, 170, 0, 0.35);
+  /* Primary button: off-white on dark */
+  --button-primary: #ededed;
+  --button-primary-hover: #ffffff;
+  --button-primary-ink: #141415;
 
-  --verdict-info: #8b5cf6;
-  --verdict-info-bg: rgba(139, 92, 246, 0.12);
+  /* Type */
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, monospace;
 
-  /* Dark Obsidian / Cyber Navy Surfaces */
-  --meta-bg-base: #070d18;
-  --meta-bg-surface: #0c1424;
-  --meta-bg-card: #111b30;
-  --meta-bg-elevated: #162442;
-  --meta-bg-glass: rgba(17, 27, 48, 0.85);
-
-  /* Borders */
-  --meta-border: #1b2a4a;
-  --meta-border-subtle: #24355a;
-  --meta-border-focus: #0066f5;
-  --meta-border-highlight: rgba(0, 210, 255, 0.3);
-
-  /* Text & Typography */
-  --meta-text-primary: #f8fafc;
-  --meta-text-secondary: #cbd5e1;
-  --meta-text-muted: #889bb8;
-  --meta-text-dim: #5c7094;
-
-  /* Typography Fonts */
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
-
-  /* Shadows & Glows */
-  --meta-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.4);
-  --meta-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
-  --meta-shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.65);
-  --meta-shadow-cyan: 0 0 20px rgba(0, 210, 255, 0.18);
-  --meta-shadow-blue: 0 0 25px rgba(0, 102, 245, 0.25);
+  /* Depth: surface steps and hairlines, small neutral shadows only */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   /* Radii */
   --radius-xs: 4px;
-  --radius-sm: 6px;
+  --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-full: 9999px;
 
-  /* Transitions */
-  --transition-fast: 0.15s ease;
-  --transition-normal: 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 150ms var(--ease);
+  --transition-normal: 200ms var(--ease);
+
+  /* ------------------------------------------------------------------
+     Older names, mapped onto the ramp so existing styles stay consistent
+     ------------------------------------------------------------------ */
+  --meta-blue: var(--accent);
+  --meta-blue-hover: var(--accent);
+  --meta-blue-light: var(--accent);
+  --meta-blue-subtle: var(--accent-soft);
+  --meta-blue-glow: transparent;
+  --meta-cyan: var(--text-primary);
+  --meta-cyan-subtle: var(--surface-raised);
+
+  --verdict-clean: var(--positive);
+  --verdict-clean-bg: var(--positive-soft);
+  --verdict-clean-border: transparent;
+  --verdict-threat: var(--negative);
+  --verdict-threat-bg: var(--negative-soft);
+  --verdict-threat-border: transparent;
+  --verdict-warning: var(--caution);
+  --verdict-warning-bg: var(--caution-soft);
+  --verdict-warning-border: transparent;
+  --verdict-info: var(--text-secondary);
+  --verdict-info-bg: var(--surface-raised);
+
+  --meta-bg-base: var(--surface-page);
+  --meta-bg-surface: var(--surface-deep);
+  --meta-bg-card: var(--surface-card);
+  --meta-bg-elevated: var(--surface-raised);
+  --meta-bg-glass: var(--surface-card);
+
+  --meta-border: var(--hairline);
+  --meta-border-subtle: var(--hairline-strong);
+  --meta-border-focus: var(--text-muted);
+  --meta-border-highlight: var(--hairline-strong);
+
+  --meta-text-primary: var(--text-primary);
+  --meta-text-secondary: var(--text-secondary);
+  --meta-text-muted: var(--text-muted);
+  --meta-text-dim: var(--text-muted);
+
+  --meta-shadow-sm: var(--shadow-sm);
+  --meta-shadow-md: var(--shadow-sm);
+  --meta-shadow-lg: var(--shadow-float);
+  --meta-shadow-cyan: none;
+  --meta-shadow-blue: none;
 }

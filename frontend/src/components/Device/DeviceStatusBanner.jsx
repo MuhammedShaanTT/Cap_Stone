@@ -37,7 +37,7 @@ export default function DeviceStatusBanner() {
       <div className="device-banner device-banner-warn" role="status">
         <span className="device-banner-dot" />
         <div className="device-banner-text">
-          <strong>Test device status unavailable.</strong> {error}
+          <strong>Could not check the test device</strong> · {error}
         </div>
       </div>
     );
@@ -49,7 +49,7 @@ export default function DeviceStatusBanner() {
       <div className="device-banner device-banner-info" role="status">
         <span className="device-banner-dot" />
         <div className="device-banner-text">
-          <strong>Dry-run mode.</strong> Test steps are validated without a device (RUNNER_EXECUTOR=dry-run).
+          <strong>Dry-run mode</strong> · test steps are checked without a device (RUNNER_EXECUTOR=dry-run)
         </div>
       </div>
     );
@@ -60,7 +60,7 @@ export default function DeviceStatusBanner() {
       <div className="device-banner device-banner-ok" role="status">
         <span className="device-banner-dot" />
         <div className="device-banner-text">
-          <strong>Test device ready.</strong> Uploaded APKs are installed fresh on{' '}
+          <strong>Emulator ready</strong> · uploaded APKs are installed fresh on{' '}
           <code>{status.serial}</code> and tested one at a time
           {status.appiumVersion ? ` (Appium ${status.appiumVersion})` : ''}.
         </div>

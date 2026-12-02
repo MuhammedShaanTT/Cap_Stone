@@ -4,6 +4,7 @@ import { projectService } from '../services/projectService';
 import { qualityService } from '../services/qualityService';
 import { useToast } from '../context/ToastContext';
 import { useProject } from '../context/ProjectContext';
+import { Upload } from 'lucide-react';
 import './ProjectDashboardPage.css';
 
 export default function ProjectDashboardPage() {
@@ -26,7 +27,7 @@ export default function ProjectDashboardPage() {
     } catch (err) {
       console.error('Failed to load dashboard:', err);
       if (!err.message?.includes('401') && !err.message?.includes('403')) {
-        notifyError(err.message || 'Could not fetch dashboard metrics');
+        notifyError(err.message || 'Could not load the overview');
       }
     } finally {
       setLoading(false);
@@ -39,14 +40,14 @@ export default function ProjectDashboardPage() {
 
   const handleRunAnalysis = async () => {
     setAnalyzing(true);
-    notifyInfo('Running prototype quality analysis with Gemini 2.5 AI remediation...', 'Analysis Started');
+    notifyInfo('Scanning the latest APK', 'Analysis started');
     try {
       const res = await qualityService.runQualityAnalysis(projectId);
       setLatestAnalysis(res);
-      notifySuccess('Analysis complete! Verdict & remediation ready.', 'Analysis Complete');
+      notifySuccess('Verdict and remediation notes are ready', 'Analysis complete');
       await loadDashboardData();
     } catch (err) {
-      notifyError(err.message || 'Failed to complete analysis');
+      notifyError(err.message || 'Analysis did not finish');
     } finally {
       setAnalyzing(false);
     }
@@ -60,101 +61,57 @@ export default function ProjectDashboardPage() {
   const verdict = latestAnalysis?.recommendation || (scanCount > 0 ? 'NEEDS REVIEW' : 'AWAITING SCAN');
   const isHold = verdict === 'HOLD';
   const isApproved = verdict === 'APPROVED';
+  const verdictLabel = isHold ? 'Release on hold' : isApproved ? 'Ready to release' : scanCount > 0 ? 'Needs review' : 'Not scanned yet';
 
   return (
     <div className="meta-dashboard">
       {/* 1. Header & Security Posture Verdict Banner */}
       <div className="meta-posture-banner">
         <div className="meta-posture-left">
-          <div className="meta-posture-status-icon">
-            {isHold ? '🚨' : isApproved ? '🛡️' : '⚖️'}
+          <div className="meta-posture-badge-row">
+            <span className={`pill ${isHold ? 'pill-threat' : isApproved ? 'pill-clean' : 'pill-warning'}`}>
+              {verdictLabel}
+            </span>
           </div>
-          <div>
-            <div className="meta-posture-badge-row">
-              <span className={`pill ${isHold ? 'pill-threat' : isApproved ? 'pill-clean' : 'pill-warning'}`}>
-                RELEASE GATE: {verdict}
-              </span>
-              <span className="pill pill-info">TARGET: {activeProject?.name || projectId}</span>
-            </div>
-            <h1 className="meta-posture-heading">
-              {isHold
-                ? 'High Risk Defect Detected — Deployment on Hold'
-                : isApproved
-                ? 'All Quality & Security Gates Cleared for Release'
-                : 'Continuous Security & Autonomous Quality Dashboard'}
-            </h1>
-            <p className="meta-posture-sub">
-              {isHold
-                ? 'Vulnerabilities or test failures violate release policy. Review AI diagnosis and self-healing proposals below.'
-                : 'Prototype analysis: generated sample findings with Gemini-assisted remediation. Device tests and real scanners are planned.'}
-            </p>
-          </div>
+          <h1 className="meta-page-title">{activeProject?.name || 'Overview'}</h1>
+          <p className="meta-page-sub">
+            {isHold
+              ? 'Findings or failed tests block this release. Review them and the self-healing suggestions below.'
+              : 'Run an analysis to scan the latest APK with MobSF and get remediation notes from Gemini.'}
+          </p>
         </div>
-
         <div className="meta-posture-actions">
-          <button
-            onClick={handleRunAnalysis}
-            disabled={analyzing}
-            className="btn btn-primary"
-          >
-            {analyzing ? '⚡ Running Analysis...' : '⚡ Run Quality Analysis Now'}
-          </button>
           <button
             onClick={() => navigate(`/app/projects/${projectId}/versions`)}
             className="btn btn-secondary"
           >
-            📦 Drop In APK File
+            <Upload size={16} /> Upload APK
+          </button>
+          <button onClick={handleRunAnalysis} disabled={analyzing} className="btn btn-primary">
+            {analyzing ? 'Analysing…' : 'Run analysis'}
           </button>
         </div>
       </div>
 
-      {/* 2. Key Metrics Widgets Row */}
       <div className="meta-metrics-grid">
-        <div className="meta-metric-card">
-          <div className="meta-metric-top">
-            <span className="meta-metric-label">APP BINARIES</span>
-            <span className="meta-metric-icon">📦</span>
-          </div>
-          <div className="meta-metric-val">{loading ? '-' : verCount}</div>
-          <div className="meta-metric-footer">
-            <Link to={`/app/projects/${projectId}/versions`}>Manage versions &rarr;</Link>
-          </div>
-        </div>
-
-        <div className="meta-metric-card">
-          <div className="meta-metric-top">
-            <span className="meta-metric-label">SYNTHESIZED TEST CASES</span>
-            <span className="meta-metric-icon">🧪</span>
-          </div>
-          <div className="meta-metric-val">{loading ? '-' : testCount}</div>
-          <div className="meta-metric-footer">
-            <Link to={`/app/projects/${projectId}/test-cases`}>View AI test cases &rarr;</Link>
-          </div>
-        </div>
-
-        <div className="meta-metric-card">
-          <div className="meta-metric-top">
-            <span className="meta-metric-label">SECURITY SCANS</span>
-            <span className="meta-metric-icon">🛡️</span>
-          </div>
-          <div className="meta-metric-val">{loading ? '-' : scanCount}</div>
-          <div className="meta-metric-footer">
-            <Link to={`/app/projects/${projectId}/scans`}>Scan history &rarr;</Link>
-          </div>
-        </div>
-
-        <div className="meta-metric-card">
-          <div className="meta-metric-top">
-            <span className="meta-metric-label">RISK FACTOR EVALUATION</span>
-            <span className="meta-metric-icon">📊</span>
-          </div>
-          <div className="meta-metric-val" style={{ color: latestAnalysis ? (isHold ? '#ff3366' : '#00e676') : '#cbd5e1' }}>
-            {latestAnalysis ? `${(latestAnalysis.riskScore * 100).toFixed(0)}%` : '0%'}
-          </div>
-          <div className="meta-metric-footer">
-            <Link to={`/app/projects/${projectId}/findings`}>Inspect CWE findings &rarr;</Link>
-          </div>
-        </div>
+        <Link to={`/app/projects/${projectId}/versions`} className="meta-metric-card">
+          <span className="meta-metric-label">App versions</span>
+          <span className="meta-metric-val">{loading ? '–' : verCount}</span>
+        </Link>
+        <Link to={`/app/projects/${projectId}/test-cases`} className="meta-metric-card">
+          <span className="meta-metric-label">Test cases</span>
+          <span className="meta-metric-val">{loading ? '–' : testCount}</span>
+        </Link>
+        <Link to={`/app/projects/${projectId}/scans`} className="meta-metric-card">
+          <span className="meta-metric-label">Security scans</span>
+          <span className="meta-metric-val">{loading ? '–' : scanCount}</span>
+        </Link>
+        <Link to={`/app/projects/${projectId}/findings`} className="meta-metric-card">
+          <span className="meta-metric-label">Risk score</span>
+          <span className={`meta-metric-val ${latestAnalysis ? (isHold ? 'is-bad' : 'is-good') : ''}`}>
+            {latestAnalysis ? `${(latestAnalysis.riskScore * 100).toFixed(0)}%` : '–'}
+          </span>
+        </Link>
       </div>
 
       {/* 3. Latest AI Executive Quality Assessment (if available) */}
@@ -162,13 +119,12 @@ export default function ProjectDashboardPage() {
         <div className="meta-ai-assessment-card">
           <div className="meta-ai-card-header">
             <div className="meta-ai-header-left">
-              <span className="meta-ai-sparkle">🧠</span>
               <div>
-                <h3 className="meta-ai-title">Gemini 2.5 Flash Autonomous Executive Assessment</h3>
-                <div className="meta-ai-sub">Generated from automated bytecode scanning & defect classification</div>
+                <h3 className="meta-ai-title">Quality summary</h3>
+                <div className="meta-ai-sub">Written by Gemini from the scan and test results</div>
               </div>
             </div>
-            <span className="pill pill-clean">AI INTEGRATED</span>
+            
           </div>
           <div className="meta-ai-content">
             {latestAnalysis.aiQualitySummary}
@@ -182,10 +138,10 @@ export default function ProjectDashboardPage() {
         <div className="meta-widget-box">
           <div className="meta-widget-header">
             <div className="meta-widget-title">
-              <span>🛡️</span> Detected Security Defect Findings
+              Security findings
             </div>
             <Link to={`/app/projects/${projectId}/findings`} className="btn btn-outline btn-sm">
-              All Findings &rarr;
+              All findings
             </Link>
           </div>
 
@@ -200,17 +156,17 @@ export default function ProjectDashboardPage() {
                     </span>
                   </div>
                   <div className="meta-finding-loc code-font">
-                    {f.location} | CWE-{f.cweId}
+                    {f.location} · CWE-{f.cweId}
                   </div>
                   <div className="meta-finding-remed">
-                    <strong>Remediation:</strong> {f.remediation}
+                    <strong>Fix</strong> {f.remediation}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
             <div className="meta-widget-empty">
-              <p>No active findings detected. Click "Run Quality Analysis Now" to audit the mobile binary.</p>
+              <p>No findings yet. Run an analysis to scan the latest APK.</p>
             </div>
           )}
         </div>
@@ -219,10 +175,10 @@ export default function ProjectDashboardPage() {
         <div className="meta-widget-box">
           <div className="meta-widget-header">
             <div className="meta-widget-title">
-              <span>⚡</span> AI Self-Healing Locator Engine
+              Self-healing
             </div>
             <Link to={`/app/projects/${projectId}/healing`} className="btn btn-outline btn-sm">
-              Healing Center &rarr;
+              Open
             </Link>
           </div>
 
@@ -230,21 +186,21 @@ export default function ProjectDashboardPage() {
             <div className="meta-healing-preview">
               <div className="meta-healing-meta">
                 <span className="pill pill-clean">
-                  Confidence: {(latestAnalysis.healingProposal.confidence * 100).toFixed(0)}%
+                  {(latestAnalysis.healingProposal.confidence * 100).toFixed(0)}% confidence
                 </span>
-                <span className="meta-healing-date">Target: Appium Driver</span>
+                
               </div>
               <div className="meta-healing-hypo">
-                <strong>Failure Hypothesis:</strong> {latestAnalysis.failureAnalysis?.hypothesis || 'UI element identifier renamed in updated APK version.'}
+                <strong>Likely cause</strong> {latestAnalysis.failureAnalysis?.hypothesis || 'UI element identifier renamed in updated APK version.'}
               </div>
               <div className="meta-diff-box code-font">
-                <div className="meta-diff-line-head">// Proposed Locator Patch Diff:</div>
+                
                 <pre>{latestAnalysis.healingProposal.patchDiff}</pre>
               </div>
             </div>
           ) : (
             <div className="meta-widget-empty">
-              <p>Self-healing locators will automatically synthesize here when an Appium test failure or UI layout change is detected.</p>
+              <p>When a test fails because a locator changed, a suggested fix shows up here.</p>
             </div>
           )}
         </div>

@@ -5,6 +5,7 @@ import { qualityService } from '../services/qualityService';
 import { useToast } from '../context/ToastContext';
 import AiPlanViewer from '../components/Console/AiPlanViewer';
 import ExplorationViewer from '../components/Console/ExplorationViewer';
+import { Check, CircleCheck, Copy, FileCheck2, Plus, RefreshCw, Upload, X } from 'lucide-react';
 import './AppVersionsPage.css';
 import DeviceStatusBanner from '../components/Device/DeviceStatusBanner';
 
@@ -15,28 +16,28 @@ const PIPELINE_ACTIVE = ['PENDING', 'QUEUED', 'RUNNING'];
 function autoTestPill(v, pipeline) {
   switch (v.autoTestStatus) {
     case 'PENDING':
-      return { cls: 'pill-info', label: '⏳ Starting' };
+      return { cls: 'pill-info', label: 'Starting' };
     case 'WAITING_FOR_DEVICE':
-      return { cls: 'pill-warning', label: '⏸ Waiting for emulator' };
+      return { cls: 'pill-warning', label: 'Waiting for emulator' };
     case 'EXPLORING':
-      return { cls: 'pill-info', label: '🔍 Exploring app' };
+      return { cls: 'pill-info', label: 'Exploring app' };
     case 'GENERATING':
-      return { cls: 'pill-info', label: '✍️ Writing tests' };
+      return { cls: 'pill-info', label: 'Writing tests' };
     case 'QUEUED':
     case 'COMPLETED': {
       if (!pipeline) {
         return v.autoTestStatus === 'COMPLETED'
           ? { cls: 'pill-info', label: 'Tests finished' }
-          : { cls: 'pill-info', label: '▶ Tests queued' };
+          : { cls: 'pill-info', label: 'Tests queued' };
       }
       const total = pipeline.testRunCount ?? 0;
       const passed = pipeline.testPassCount ?? 0;
-      if (pipeline.status === 'SUCCEEDED') return { cls: 'pill-clean', label: `✅ ${passed}/${total} passed` };
-      if (pipeline.status === 'FAILED') return { cls: 'pill-threat', label: `❌ ${passed}/${total} passed` };
-      return { cls: 'pill-info', label: `▶ Running ${total} test${total === 1 ? '' : 's'}` };
+      if (pipeline.status === 'SUCCEEDED') return { cls: 'pill-clean', label: `${passed} of ${total} passed` };
+      if (pipeline.status === 'FAILED') return { cls: 'pill-threat', label: `${passed} of ${total} passed` };
+      return { cls: 'pill-info', label: `Running ${total} test${total === 1 ? '' : 's'}` };
     }
     case 'FAILED':
-      return { cls: 'pill-threat', label: '⚠ Could not test' };
+      return { cls: 'pill-threat', label: 'Could not test' };
     case 'SKIPPED':
       return { cls: 'pill-warning', label: 'Not tested' };
     default:
@@ -145,12 +146,12 @@ export default function AppVersionsPage() {
   const validateAndSetFile = (file) => {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.apk')) {
-      notifyError('Invalid file type. Only Android APK binaries (.apk) are supported.', 'File Rejected');
+      notifyError('Only Android .apk files can be uploaded', 'Wrong file type');
       return;
     }
     // Max 500MB
     if (file.size > 500 * 1024 * 1024) {
-      notifyError('File exceeds maximum supported threshold of 500MB.', 'File Too Large');
+      notifyError('The file is larger than 500 MB', 'File too large');
       return;
     }
 
@@ -184,13 +185,13 @@ export default function AppVersionsPage() {
   const runAiPlan = async (versionId) => {
     if (!projectId || !versionId) return;
     setGeneratingAiPlan(true);
-    notifyInfo('Invoking Google Gemini 2.5 Flash to synthesize executive test plan & Appium test cases...', 'AI Synthesis');
+    notifyInfo('Gemini is writing a test plan for this version', 'Test plan');
     try {
       const plan = await qualityService.generateAiTestPlan(projectId, versionId);
       setAiPlanResult(plan);
-      notifySuccess(`Synthesized ${plan.persistedTestCasesCount || 'multiple'} test cases into repository!`, 'AI Plan Ready');
+      notifySuccess(plan.persistedTestCasesCount ? `${plan.persistedTestCasesCount} test cases added` : 'Test cases added', 'Test plan ready');
     } catch (err) {
-      notifyError(err.message || 'Failed to synthesize AI test plan');
+      notifyError(err.message || 'Could not write a test plan');
     } finally {
       setGeneratingAiPlan(false);
     }
@@ -200,7 +201,7 @@ export default function AppVersionsPage() {
   const handleUploadSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFile) {
-      notifyError('Please drop or select an APK binary first.');
+      notifyError('Choose an APK first');
       return;
     }
 
@@ -222,12 +223,8 @@ export default function AppVersionsPage() {
       clearInterval(progressTimer);
       setUploadProgress(100);
 
-      const checksum = res.sha256Checksum || res.checksum || 'Computed';
-      const sizeStr = res.fileSizeBytes
-        ? (res.fileSizeBytes > 1024 * 1024
-            ? (res.fileSizeBytes / (1024 * 1024)).toFixed(2) + ' MB'
-            : (res.fileSizeBytes / 1024).toFixed(1) + ' KB')
-        : `${(selectedFile.size / 1024).toFixed(1)} KB`;
+      const checksum = res.sha256Checksum || res.checksum || '';
+      const sizeStr = formatSize(res.fileSizeBytes || selectedFile.size);
 
       setUploadSuccessResult({
         filename: selectedFile.name,
@@ -238,11 +235,11 @@ export default function AppVersionsPage() {
       });
 
       if (res.autoTestStatus === 'PENDING' || res.autoTestStatus === 'WAITING_FOR_DEVICE') {
-        notifySuccess(`Uploaded "${selectedFile.name}". It will be installed on the emulator, explored, and tests written from its real screens will run automatically.`, 'Automatic testing started');
+        notifySuccess(`${selectedFile.name} will be installed on the emulator, explored and tested`, 'Automatic testing started');
       } else if (res.autoTestStatus === 'SKIPPED') {
         notifyInfo(res.autoTestMessage || 'This file can\'t be tested on a device.', 'Uploaded, not tested');
       } else {
-        notifySuccess(`Uploaded "${selectedFile.name}" (SHA-256 Verified)`, 'Artifact Ingested');
+        notifySuccess(`${selectedFile.name} uploaded`, 'Uploaded');
       }
       setSelectedFile(null);
       setCustomVersionTag('');
@@ -266,7 +263,7 @@ export default function AppVersionsPage() {
     if (!hash) return;
     navigator.clipboard.writeText(hash);
     setCopiedHash(hash);
-    notifyInfo('SHA-256 hash copied to clipboard');
+    notifyInfo('SHA-256 copied');
     setTimeout(() => setCopiedHash(null), 3000);
   };
 
@@ -276,71 +273,70 @@ export default function AppVersionsPage() {
     if (!newTagInput.trim()) return;
     try {
       await projectService.createAppVersion(projectId, newTagInput.trim());
-      notifySuccess(`Registered version tag "${newTagInput.trim()}"`);
+      notifySuccess(`Version ${newTagInput.trim()} added`);
       setNewTagInput('');
       setShowAddTagModal(false);
       await fetchVersions();
     } catch (err) {
-      notifyError(err.message || 'Could not register version tag');
+      notifyError(err.message || 'Could not add the version');
     }
+  };
+
+  const formatSize = (bytes) => {
+    if (!bytes) return null;
+    return bytes > 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
   };
 
   return (
     <div className="meta-versions-page">
-      {/* Header */}
       <div className="meta-page-header">
         <div>
-          <h1 className="meta-page-title">Binary Dropzone & Artifact Integrity</h1>
+          <h1 className="meta-page-title">App versions</h1>
           <p className="meta-page-sub">
-            Upload an Android APK and it is tested automatically: the platform installs it on the emulator, explores its real screens, writes test cases from them and runs them.
+            Upload an APK and it is tested automatically. The platform installs it on the emulator, explores its screens, writes test cases from them and runs them.
           </p>
         </div>
         <div className="meta-header-actions">
-          <button
-            onClick={() => setShowAddTagModal(true)}
-            className="btn btn-secondary"
-          >
-            ➕ Add Version Tag
+          <button onClick={() => setShowAddTagModal(true)} className="btn btn-secondary">
+            <Plus size={16} /> Add version
           </button>
         </div>
       </div>
 
       <DeviceStatusBanner />
 
-      {/* METADEFENDER DRAG & DROP ZONE */}
       <div className="meta-dropzone-card">
-        <div className="meta-dropzone-header">
-          <div className="meta-dropzone-title">
-            <span>🛡️</span> MetaDefender File Inspection Dropzone
-          </div>
-          <span className="pill pill-clean">ZERO-TRUST VERIFICATION</span>
+        <div className="meta-section-title">
+          Upload an APK
+          <span className="meta-count">max 500 MB</span>
         </div>
 
         <form onSubmit={handleUploadSubmit}>
-          {/* Target Version Selector */}
           <div className="meta-dropzone-config-row">
-            <div className="meta-dropzone-field">
-              <label>Target Version Container:</label>
+            <div className="meta-form-group">
+              <label htmlFor="version-target">Version</label>
               <select
+                id="version-target"
                 value={versionTarget}
                 onChange={(e) => setVersionTarget(e.target.value)}
                 className="meta-input"
               >
-                <option value="auto">✨ Auto-Create Version Container From APK</option>
+                <option value="auto">New version from the APK</option>
                 {versions.map((v) => (
                   <option key={v.id} value={v.id}>
-                    Attach to: v{v.version} ({v.platform})
+                    Add to v{v.version}
                   </option>
                 ))}
               </select>
             </div>
 
             {versionTarget === 'auto' && (
-              <div className="meta-dropzone-field">
-                <label>Custom Version Tag (Optional):</label>
+              <div className="meta-form-group">
+                <label htmlFor="version-tag">Version name (optional)</label>
                 <input
+                  id="version-tag"
                   type="text"
-                  placeholder="e.g. 2.1.0-release or defect-test-app"
+                  placeholder="2.1.0"
                   value={customVersionTag}
                   onChange={(e) => setCustomVersionTag(e.target.value)}
                   className="meta-input"
@@ -349,9 +345,8 @@ export default function AppVersionsPage() {
             )}
           </div>
 
-          {/* Interactive Drag & Drop Box */}
           <div
-            className={`meta-drop-target ${dragActive ? 'drag-active' : ''}`}
+            className={`meta-drop-target ${dragActive ? 'drag-active' : ''} ${selectedFile ? 'has-file' : ''}`}
             onDragEnter={handleDrag}
             onDragLeave={handleDrag}
             onDragOver={handleDrag}
@@ -365,225 +360,183 @@ export default function AppVersionsPage() {
               onChange={handleFileInputChange}
               style={{ display: 'none' }}
             />
-            <div className="meta-drop-icon">
-              {selectedFile ? '📦' : '📂'}
-            </div>
-            <div className="meta-drop-prompt">
-              {selectedFile ? (
-                <>
-                  <strong style={{ color: 'var(--meta-cyan)' }}>{selectedFile.name}</strong>
-                  <span className="meta-drop-sub">
-                    Size: {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB &bull; Ready for ingestion
-                  </span>
-                </>
-              ) : (
-                <>
-                  <strong>Drag & drop Android APK file here</strong>
-                  <span className="meta-drop-sub">
-                    or click to browse from Downloads &bull; Maximum file size: 500 MB
-                  </span>
-                </>
-              )}
-            </div>
+            {selectedFile ? <FileCheck2 size={20} /> : <Upload size={20} />}
+            {selectedFile ? (
+              <>
+                <strong>{selectedFile.name}</strong>
+                <span className="meta-drop-sub">{formatSize(selectedFile.size)} · ready to upload</span>
+              </>
+            ) : (
+              <>
+                <strong>Drop an .apk file here</strong>
+                <span className="meta-drop-sub">or click to choose one</span>
+              </>
+            )}
           </div>
 
-          {/* AI Auto-generate Toggle */}
-          <div className="meta-ai-toggle-box">
+          <div className="meta-dropzone-action-bar">
             <label className="meta-checkbox-label">
               <input
                 type="checkbox"
                 checked={autoAiPlan}
                 onChange={(e) => setAutoAiPlan(e.target.checked)}
               />
-              <span>
-                🧠 <strong>Also write a Gemini test plan</strong> (strategy and improvement ideas) after upload. Test cases come from the app's real screens either way.
-              </span>
+              <span>Also write a Gemini test plan</span>
             </label>
-          </div>
-
-          {/* Actions */}
-          <div className="meta-dropzone-action-bar">
-            {selectedFile && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFile(null);
-                  if (fileInputRef.current) fileInputRef.current.value = '';
-                }}
-                className="btn btn-outline"
-                disabled={uploading}
-              >
-                ✕ Cancel Selection
+            <div className="meta-dropzone-buttons">
+              {selectedFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  className="btn btn-secondary"
+                  disabled={uploading}
+                >
+                  Cancel
+                </button>
+              )}
+              <button type="submit" disabled={!selectedFile || uploading} className="btn btn-primary">
+                {uploading ? `Uploading ${uploadProgress}%` : 'Upload and test'}
               </button>
-            )}
-            <button
-              type="submit"
-              disabled={!selectedFile || uploading}
-              className="btn btn-primary"
-              style={{ flex: 1 }}
-            >
-              {uploading ? `Ingesting & Hashing... (${uploadProgress}%)` : selectedFile ? `Upload "${selectedFile.name}"` : 'Select APK to Ingest'}
-            </button>
+            </div>
           </div>
         </form>
 
-        {/* Upload Success Banner */}
         {uploadSuccessResult && (
           <div className="meta-upload-success-card">
             <div className="meta-success-head">
               <div className="meta-success-title">
-                <span>✅</span> Binary Verified & Uploaded
+                <CircleCheck size={16} /> v{uploadSuccessResult.version} uploaded
               </div>
               <button
                 onClick={() => runAiPlan(uploadSuccessResult.versionId)}
                 disabled={generatingAiPlan}
                 className="btn btn-secondary btn-sm"
               >
-                {generatingAiPlan ? 'Generating...' : '⚡ Re-synthesize AI Plan'}
+                {generatingAiPlan ? 'Writing…' : 'Write test plan'}
               </button>
             </div>
             <div className="meta-success-details">
-              <div><strong>Version:</strong> v{uploadSuccessResult.version}</div>
-              <div><strong>File:</strong> {uploadSuccessResult.filename} ({uploadSuccessResult.size})</div>
-              <div className="meta-sha-row">
-                <strong>SHA-256:</strong>
-                <code className="code-font meta-sha-code">{uploadSuccessResult.checksum}</code>
-                <button
-                  type="button"
-                  onClick={() => handleCopySha(uploadSuccessResult.checksum)}
-                  className="meta-copy-btn"
-                  title="Copy SHA-256"
-                >
-                  {copiedHash === uploadSuccessResult.checksum ? '✓ Copied' : '📋 Copy'}
-                </button>
-              </div>
+              <div>{uploadSuccessResult.filename} · {uploadSuccessResult.size}</div>
+              {uploadSuccessResult.checksum && (
+                <div className="meta-sha-row">
+                  <span>SHA-256</span>
+                  <code className="meta-sha-code">{uploadSuccessResult.checksum}</code>
+                  <button
+                    type="button"
+                    onClick={() => handleCopySha(uploadSuccessResult.checksum)}
+                    className="meta-copy-btn"
+                    title="Copy SHA-256"
+                  >
+                    {copiedHash === uploadSuccessResult.checksum ? <Check size={14} /> : <Copy size={14} />}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
       </div>
 
-      {/* Gemini AI Plan Viewer Component */}
       {generatingAiPlan && (
         <div className="meta-generating-loader">
           <div className="meta-spinner" />
-          <div style={{ fontWeight: 700, color: 'var(--meta-cyan)' }}>
-            Google Gemini 2.5 Flash is analyzing your mobile application...
-          </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--meta-text-muted)', marginTop: '4px' }}>
-            Synthesizing test strategy, device matrix, Appium-ready locators, and security recommendations.
+          <div>
+            <div>Gemini is writing a test plan</div>
+            <div className="meta-muted" style={{ fontSize: 13 }}>Strategy, device matrix, locators and security notes</div>
           </div>
         </div>
       )}
 
       {aiPlanResult && (
-        <AiPlanViewer
-          planData={aiPlanResult}
-          onClose={() => setAiPlanResult(null)}
-        />
+        <AiPlanViewer planData={aiPlanResult} onClose={() => setAiPlanResult(null)} />
       )}
 
-      {/* VERSIONS INVENTORY TABLE */}
       <div className="meta-versions-inventory-card">
         <div className="meta-inventory-header">
-          <div className="meta-inventory-title">
-            <span>📱</span> Registered App Versions & Binary Status ({versions.length})
-          </div>
-          <button onClick={fetchVersions} className="btn btn-outline btn-sm">
-            ↻ Sync
+          <div className="meta-section-title">Versions</div>
+          <span className="meta-count-text">{versions.length} {versions.length === 1 ? 'version' : 'versions'}</span>
+          <button onClick={() => fetchVersions()} className="btn btn-secondary btn-sm" title="Reload versions">
+            <RefreshCw size={14} />
           </button>
         </div>
 
         {loading ? (
           <div className="meta-loading-box">
             <div className="meta-spinner" />
-            <div>Loading versions...</div>
+            <div>Loading versions</div>
           </div>
         ) : versions.length === 0 ? (
           <div className="meta-widget-empty">
-            <p>No versions registered yet. Drag and drop an APK file above to register your first version.</p>
+            <p>No versions yet. Upload an APK above to add the first one.</p>
           </div>
         ) : (
           <div className="meta-table-wrap">
             <table className="meta-table">
               <thead>
                 <tr>
-                  <th>VERSION</th>
-                  <th>PLATFORM</th>
-                  <th>PACKAGE NAME</th>
-                  <th>BINARY STATUS</th>
-                  <th>AUTOMATIC TESTING</th>
-                  <th>INTEGRITY / SHA-256</th>
-                  <th>ACTIONS</th>
+                  <th>Version</th>
+                  <th>Package</th>
+                  <th>File</th>
+                  <th>Automatic testing</th>
+                  <th>SHA-256</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
                 {versions.map((v) => {
                   const hasBinary = Boolean(v.checksum || v.artifactRef);
-                  const sizeDisplay = v.fileSizeBytes
-                    ? (v.fileSizeBytes > 1024 * 1024
-                        ? (v.fileSizeBytes / (1024 * 1024)).toFixed(2) + ' MB'
-                        : (v.fileSizeBytes / 1024).toFixed(1) + ' KB')
-                    : null;
+                  const sizeDisplay = formatSize(v.fileSizeBytes);
+                  const pipeline = pipelinesById[v.autoTestPipelineRunId];
+                  const pill = autoTestPill(v, pipeline);
+                  // "...are queued" is out of date once the run has finished.
+                  const staleQueued = v.autoTestStatus === 'QUEUED' && pipeline
+                    && !PIPELINE_ACTIVE.includes(pipeline.status);
 
                   return (
                     <tr key={v.id}>
+                      <td className="meta-table-version">v{v.version}</td>
                       <td>
-                        <strong className="meta-table-version">v{v.version}</strong>
-                      </td>
-                      <td>
-                        <span className="pill pill-info">{v.platform || 'ANDROID'}</span>
-                      </td>
-                      <td>
-                        <code className="code-font meta-pkg-name">
-                          {v.packageName || '-'}
-                        </code>
+                        <code className="meta-mono">{v.packageName || '–'}</code>
                       </td>
                       <td>
                         {hasBinary ? (
-                          <span className="pill pill-clean">
-                            🟢 READY {sizeDisplay && `(${sizeDisplay})`}
-                          </span>
+                          <span className="meta-mono">{sizeDisplay || 'Uploaded'}</span>
                         ) : (
-                          <span className="pill pill-warning">🟡 NO BINARY</span>
+                          <span className="pill pill-warning">No APK</span>
                         )}
                       </td>
                       <td className="meta-autotest-cell">
-                        {(() => {
-                          const pipeline = pipelinesById[v.autoTestPipelineRunId];
-                          const pill = autoTestPill(v, pipeline);
-                          if (!pill) return <span style={{ color: 'var(--meta-text-dim)' }}>-</span>;
-                          // "...are queued" is out of date once the run has finished.
-                          const staleQueued = v.autoTestStatus === 'QUEUED' && pipeline
-                            && !PIPELINE_ACTIVE.includes(pipeline.status);
-                          return (
-                            <>
-                              <span className={`pill ${pill.cls}`}>{pill.label}</span>
-                              {v.autoTestMessage && !staleQueued && <div className="meta-autotest-msg">{v.autoTestMessage}</div>}
-                              {v.autoTestPipelineRunId && (
-                                <Link className="meta-autotest-link" to={`/app/projects/${projectId}/test-runs`}>
-                                  View test runs →
-                                </Link>
-                              )}
-                            </>
-                          );
-                        })()}
+                        {pill ? (
+                          <>
+                            <span className={`pill ${pill.cls}`}>{pill.label}</span>
+                            {v.autoTestMessage && !staleQueued && <div className="meta-autotest-msg">{v.autoTestMessage}</div>}
+                            {v.autoTestPipelineRunId && (
+                              <Link className="meta-autotest-link" to={`/app/projects/${projectId}/test-runs`}>
+                                View test runs
+                              </Link>
+                            )}
+                          </>
+                        ) : (
+                          <span className="meta-muted">–</span>
+                        )}
                       </td>
                       <td>
                         {v.checksum ? (
                           <div className="meta-table-sha-wrap">
-                            <code className="code-font meta-sha-short">
-                              {v.checksum.substring(0, 12)}...
-                            </code>
+                            <code className="meta-mono">{v.checksum.substring(0, 12)}</code>
                             <button
                               onClick={() => handleCopySha(v.checksum)}
                               className="meta-copy-icon-btn"
-                              title="Copy SHA-256 hash"
+                              title="Copy SHA-256"
+                              aria-label="Copy SHA-256"
                             >
-                              📋
+                              {copiedHash === v.checksum ? <Check size={14} /> : <Copy size={14} />}
                             </button>
                           </div>
                         ) : (
-                          <span style={{ color: 'var(--meta-text-dim)' }}>-</span>
+                          <span className="meta-muted">–</span>
                         )}
                       </td>
                       <td>
@@ -591,28 +544,29 @@ export default function AppVersionsPage() {
                           {v.autoTestExplorationId && (
                             <button
                               onClick={() => setExplorationVersion(v)}
-                              className="btn btn-outline btn-sm"
+                              className="btn btn-secondary btn-sm"
                               title="Screens the explorer found on the emulator"
                             >
-                              🔍 Screens
+                              Screens
                             </button>
                           )}
                           {hasBinary && !AUTOTEST_ACTIVE.includes(v.autoTestStatus) && v.autoTestStatus !== 'SKIPPED' && (
                             <button
                               onClick={() => restartAutoTest(v)}
-                              className="btn btn-outline btn-sm"
+                              className="btn btn-secondary btn-sm"
                               disabled={restartingId === v.id}
                               title="Install on the emulator again, explore and run fresh tests"
                             >
-                              {restartingId === v.id ? 'Starting…' : '▶ Test again'}
+                              {restartingId === v.id ? 'Starting…' : 'Test again'}
                             </button>
                           )}
                           <button
                             onClick={() => runAiPlan(v.id)}
                             className="btn btn-secondary btn-sm"
                             disabled={generatingAiPlan}
+                            title="Ask Gemini for a test plan"
                           >
-                            🧠 AI Plan
+                            Test plan
                           </button>
                         </div>
                       </td>
@@ -633,24 +587,22 @@ export default function AppVersionsPage() {
         />
       )}
 
-      {/* Add Version Tag Modal */}
       {showAddTagModal && (
         <div className="meta-modal-overlay" onClick={() => setShowAddTagModal(false)}>
           <div className="meta-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="meta-modal-header">
-              <div className="meta-modal-title">
-                <span>🏷️</span> Add Version Tag
-              </div>
-              <button className="meta-modal-close" onClick={() => setShowAddTagModal(false)}>
-                ✕
+              <div className="meta-modal-title">Add a version</div>
+              <button className="meta-modal-close" onClick={() => setShowAddTagModal(false)} aria-label="Close">
+                <X size={16} />
               </button>
             </div>
             <form onSubmit={handleCreateTag} className="meta-modal-form">
               <div className="meta-form-group">
-                <label>Version Label *</label>
+                <label htmlFor="new-version">Version name</label>
                 <input
+                  id="new-version"
                   type="text"
-                  placeholder="e.g. 2.1.0, 3.0.0-rc1"
+                  placeholder="2.1.0"
                   value={newTagInput}
                   onChange={(e) => setNewTagInput(e.target.value)}
                   required
@@ -659,15 +611,11 @@ export default function AppVersionsPage() {
                 />
               </div>
               <div className="meta-modal-footer">
-                <button
-                  type="button"
-                  onClick={() => setShowAddTagModal(false)}
-                  className="btn btn-outline"
-                >
+                <button type="button" onClick={() => setShowAddTagModal(false)} className="btn btn-secondary">
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Save Version Tag
+                  Add version
                 </button>
               </div>
             </form>

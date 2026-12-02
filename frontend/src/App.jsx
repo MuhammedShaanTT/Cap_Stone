@@ -38,7 +38,7 @@ function ProtectedRoute() {
       }}>
         <div style={{ textAlign: 'center' }}>
           <div className="meta-spinner" />
-          <p style={{ marginTop: '1rem', fontSize: '0.9rem' }}>Verifying security credentials...</p>
+          <p style={{ marginTop: '1rem', fontSize: '0.9rem' }}>Loading</p>
         </div>
       </div>
     );
@@ -57,7 +57,7 @@ export default function App() {
       {/* 1. Public Marketing Landing Page */}
       <Route path="/" element={<LandingPage />} />
 
-      {/* 2. Standalone MetaDefender Authentication */}
+      {/* 2. Sign in */}
       <Route path="/login" element={<LoginPage />} />
 
       {/* 3. Authenticated Control Plane Shell */}

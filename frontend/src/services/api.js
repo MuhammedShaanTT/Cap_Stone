@@ -1,5 +1,5 @@
 /**
- * Centralized MetaDefender-Style API Client with JWT Bearer Token Injection,
+ * Shared API client with JWT Bearer Token Injection,
  * Request Timeout, Retry Logic, and Centralized 401/403 Handling.
  */
 

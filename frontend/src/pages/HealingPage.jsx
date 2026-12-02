@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { healingService } from '../services/healingService';
 import { useToast } from '../context/ToastContext';
+import { humanize } from '../utils/format';
 import './HealingPage.css';
 
 const STATUS_INFO = {
@@ -68,13 +69,12 @@ function ProposalCard({ proposal, busy, onApprove, onReject }) {
     <div className="meta-proposal-card">
       <div className="meta-proposal-header">
         <div className="meta-proposal-head-left">
-          <span className="meta-proposal-icon">⚡</span>
           <div>
             <h3 className="meta-proposal-title">
-              Step {steps} · {proposal.action}
+              Step {steps} · {humanize(proposal.action)}
             </h3>
-            <div className="meta-proposal-target code-font">
-              {proposal.oldLocator} &rarr; {proposal.healedLocator || 'no working replacement'}
+            <div className="meta-proposal-target">
+              {proposal.oldLocator} → {proposal.healedLocator || 'no working replacement'}
             </div>
             <div className="meta-proposal-meta">
               Test run {proposal.testRunId} · {when(proposal.createdAt)}
@@ -82,7 +82,7 @@ function ProposalCard({ proposal, busy, onApprove, onReject }) {
           </div>
         </div>
         <div className="meta-proposal-badges">
-          <span className="pill pill-info">{pct(proposal.confidence)} confidence</span>
+          <span className="meta-mono meta-muted">{pct(proposal.confidence)} confidence</span>
           <span className={`pill ${info.pill}`}>{info.label}</span>
         </div>
       </div>
@@ -99,9 +99,9 @@ function ProposalCard({ proposal, busy, onApprove, onReject }) {
         {proposal.patchDiff && (
           <div className="meta-proposal-diff-box">
             <div className="meta-diff-header">
-              <span>CHANGE TO THE TEST CASE</span>
+              <span>Change to the test case</span>
             </div>
-            <pre className="code-font meta-diff-pre">{proposal.patchDiff}</pre>
+            <pre className="meta-diff-pre">{proposal.patchDiff}</pre>
           </div>
         )}
 
@@ -112,7 +112,7 @@ function ProposalCard({ proposal, busy, onApprove, onReject }) {
               {proposal.auditTrail.map((a, i) => (
                 <li key={i}>
                   <span className="meta-audit-when">{when(a.at)}</span>{' '}
-                  <strong>{a.event}</strong> by {a.actor}
+                  <strong>{humanize(a.event)}</strong> by {a.actor}
                   {a.detail && <div className="meta-candidate-element">{a.detail}</div>}
                 </li>
               ))}
@@ -127,7 +127,7 @@ function ProposalCard({ proposal, busy, onApprove, onReject }) {
                 Apply to test case
               </button>
             )}
-            <button onClick={() => onReject(proposal)} disabled={busy} className="btn btn-outline">
+            <button onClick={() => onReject(proposal)} disabled={busy} className="btn btn-secondary">
               Reject
             </button>
           </div>
@@ -168,7 +168,7 @@ export default function HealingPage() {
         ? await healingService.approve(proposal.id)
         : await healingService.reject(proposal.id, window.prompt('Reason for rejecting (optional)') || '');
       setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-      notifySuccess(action === 'approve' ? 'Test case updated with the healed locator.' : 'Proposal rejected. Test case unchanged.');
+      notifySuccess(action === 'approve' ? 'Test case now uses the healed locator' : 'Rejected, test case unchanged');
     } catch (err) {
       notifyError(err.message || 'Action failed');
     } finally {
@@ -182,7 +182,7 @@ export default function HealingPage() {
     <div className="meta-healing-page">
       <div className="meta-page-header">
         <div>
-          <h1 className="meta-page-title">Self-Healing Locators</h1>
+          <h1 className="meta-page-title">Self-healing</h1>
           <p className="meta-page-sub">
             When a test step's locator matches nothing, the runner ranks elements on the current screen,
             tries the most confident ones, and verifies a repair with a clean re-run. Nothing changes in
@@ -190,29 +190,27 @@ export default function HealingPage() {
           </p>
         </div>
         <div className="meta-header-actions">
-          <button onClick={load} className="btn btn-primary" disabled={loading}>Refresh</button>
+          <button onClick={load} className="btn btn-secondary" disabled={loading}>Refresh</button>
         </div>
       </div>
 
       <div className="meta-how-healing-works">
         <div className="meta-how-step">
-          <div className="meta-how-num">01</div>
+          <div className="meta-how-num">1</div>
           <div className="meta-how-info">
             <strong>Rank candidates</strong>
             <span>Resource id, label and step-description similarity plus action fit, scored 0–100%.</span>
           </div>
         </div>
-        <div className="meta-how-divider">&rarr;</div>
         <div className="meta-how-step">
-          <div className="meta-how-num">02</div>
+          <div className="meta-how-num">2</div>
           <div className="meta-how-info">
             <strong>Try in the same session</strong>
             <span>The step runs with each confident candidate until one passes.</span>
           </div>
         </div>
-        <div className="meta-how-divider">&rarr;</div>
         <div className="meta-how-step">
-          <div className="meta-how-num">03</div>
+          <div className="meta-how-num">3</div>
           <div className="meta-how-info">
             <strong>Verify, then you decide</strong>
             <span>A clean re-run with healing off confirms the repair; you apply or reject it.</span>
@@ -224,18 +222,17 @@ export default function HealingPage() {
         {loading ? (
           <div className="meta-loading-box">
             <div className="meta-spinner" />
-            <div>Loading healing proposals...</div>
+            <div>Loading proposals</div>
           </div>
         ) : proposals.length === 0 ? (
           <div className="meta-widget-empty">
-            <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>⚡</div>
             <h3>No broken locators so far</h3>
             <p>Proposals appear here when an Appium test run hits a locator that no longer matches the app.</p>
           </div>
         ) : (
           <>
             <div className="meta-proposals-summary">
-              {proposals.length} proposal(s), {open} awaiting a decision
+              {proposals.length} {proposals.length === 1 ? 'proposal' : 'proposals'}, {open} waiting for a decision
             </div>
             {proposals.map((p) => (
               <ProposalCard
