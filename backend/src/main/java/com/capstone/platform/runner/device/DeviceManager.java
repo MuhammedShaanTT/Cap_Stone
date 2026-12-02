@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /**
  * Finds the Android device the runner should use (normally the Android Studio emulator on this
@@ -30,6 +32,9 @@ public class DeviceManager {
     private final AppiumProperties appiumProps;
     private final RunnerProperties runnerProps;
 
+    /** One emulator: test runs and app explorations take turns on it. */
+    private final ReentrantLock deviceLock = new ReentrantLock(true);
+
     private volatile DeviceStatus cached;
     private volatile long cachedAtMs;
     private volatile String lastLoggedProblem;
@@ -47,6 +52,24 @@ public class DeviceManager {
     public boolean usesDevice() {
         String ex = runnerProps.getExecutor() == null ? "" : runnerProps.getExecutor().trim().toLowerCase();
         return ex.equals("appium");
+    }
+
+    /**
+     * Runs {@code work} while holding the device, so a test run and an exploration never drive the
+     * emulator at the same time.
+     */
+    public <T> T withDevice(Supplier<T> work) {
+        deviceLock.lock();
+        try {
+            return work.get();
+        } finally {
+            deviceLock.unlock();
+        }
+    }
+
+    /** True while a test run or an exploration is using the device. */
+    public boolean isBusy() {
+        return deviceLock.isLocked();
     }
 
     /** Status for the web page and the worker; re-checked at most every {@code statusCacheMs}. */

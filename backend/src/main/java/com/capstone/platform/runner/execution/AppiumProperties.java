@@ -22,6 +22,12 @@ public class AppiumProperties {
     /** How long a single step waits for its element to appear, in seconds. */
     private long elementTimeoutSeconds = 10;
 
+    /**
+     * How long a step waits for a splash, promo or ad screen in front of the app to close by itself,
+     * in seconds. Back is pressed once halfway.
+     */
+    private long transientTimeoutSeconds = 45;
+
     /** Appium newCommandTimeout, in seconds. */
     private long newCommandTimeoutSeconds = 120;
 
@@ -38,6 +44,8 @@ public class AppiumProperties {
     public void setPlatformVersion(String platformVersion) { this.platformVersion = platformVersion; }
     public long getElementTimeoutSeconds() { return elementTimeoutSeconds; }
     public void setElementTimeoutSeconds(long elementTimeoutSeconds) { this.elementTimeoutSeconds = elementTimeoutSeconds; }
+    public long getTransientTimeoutSeconds() { return transientTimeoutSeconds; }
+    public void setTransientTimeoutSeconds(long transientTimeoutSeconds) { this.transientTimeoutSeconds = transientTimeoutSeconds; }
     public long getNewCommandTimeoutSeconds() { return newCommandTimeoutSeconds; }
     public void setNewCommandTimeoutSeconds(long newCommandTimeoutSeconds) { this.newCommandTimeoutSeconds = newCommandTimeoutSeconds; }
     public boolean isFullReset() { return fullReset; }

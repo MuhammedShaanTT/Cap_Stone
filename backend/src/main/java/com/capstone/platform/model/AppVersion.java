@@ -41,6 +41,16 @@ public class AppVersion {
     private String packageName;
     private String versionCode;
 
+    /**
+     * Automatic testing after upload: PENDING, WAITING_FOR_DEVICE, EXPLORING, GENERATING, QUEUED,
+     * FAILED or SKIPPED. Null for versions that never had an APK uploaded.
+     */
+    private String autoTestStatus;
+    private String autoTestMessage;
+    private String autoTestPipelineRunId;
+    private String autoTestExplorationId;
+    private Instant autoTestUpdatedAt;
+
     @CreatedDate
     private Instant createdAt;
 }

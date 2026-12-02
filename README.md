@@ -221,10 +221,55 @@ on their own once everything is up. The same check is available at `GET /api/v1/
 3. **Start Appium** in its own terminal and leave it open: `appium`
 4. **Start the platform** (`.\start.ps1` or `start.bat`) and open the web page. The status bar on
    the Test Runs page should be green.
-5. Upload the APK on **App Versions**, then trigger a pipeline run or a test run. Watch the
-   emulator: the app is installed, the steps run, and results come back on the page.
+5. Upload the APK on **App Versions**. That's all: the platform installs it on the emulator,
+   explores its screens, writes test cases from them and runs them (see *Automatic testing after
+   upload* below). Watch the emulator; progress and results show on the App Versions and Test
+   Runs pages.
 
 macOS / Linux work the same way; the SDK is in `~/Library/Android/sdk` or `~/Android/Sdk`.
+
+### Automatic testing after upload
+
+Uploading a real APK starts automatic testing; nothing else needs to be clicked:
+
+1. **Read the APK.** The package name, version code and launcher activity come from the APK's own
+   `AndroidManifest.xml`. Files that aren't installable APKs (like the sample ZIPs in `test-data`)
+   are marked *Not tested*.
+2. **Explore the app** on the emulator (`runner/explore/AppExplorer`). It installs the APK fresh,
+   waits past splash, promo and ad screens, then taps each promising element on the first screen
+   and on the screens those taps open (two levels deep, at most 15 taps, about 2 to 5 minutes).
+   It records every screen with its elements, a screenshot and what each tap did. Things that
+   would leave the app or spend money (*rate*, *share*, *more games*, *buy*, *remove ads*, ads,
+   text fields) are never tapped.
+3. **Write test cases from the real screens** (`ExplorationTestGenerator`): one that the app
+   starts on its first screen, one per screen reached (tap the way there, check its elements and
+   texts, press back when back returns), and one per in-app link back to a known screen. With
+   `GEMINI_API_KEY` set, Gemini gets the same screen map and may add more tests, but every step it
+   writes is checked against the map first: unknown elements, guessed texts and steps whose effect
+   was never seen are cut. Generated tests are saved as `APPROVED` with `generatedBy` `EXPLORER`
+   (or `AI_GEMINI_EXPLORED`); auto-generated tests of older uploads are archived, hand-written
+   ones are never touched.
+4. **Run them** as a pipeline run (`triggerType` `UPLOAD`), one test at a time on the emulator.
+
+The **Automatic testing** column on App Versions shows each step (*Waiting for emulator*,
+*Exploring app*, *Writing tests*, then *N/M passed*); **🔍 Screens** shows every screen the explorer
+found with its screenshot, and **▶ Test again** repeats the whole thing. The test runner also waits
+for splash, promo and ad screens to close before each step, presses *Wait* on Android's "isn't
+responding" dialog, and retries a session once when the low-memory killer stops Appium's helper app.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `AUTOTEST_ENABLED` | `true` | Turn automatic testing off (uploads then only store the APK) |
+| `AUTOTEST_ON_UPLOAD` | `true` | Start automatic testing when an APK is uploaded |
+| `AUTOTEST_MAX_TAPS` | `15` | Taps while exploring, over all screens |
+| `AUTOTEST_MAX_DEPTH` | `2` | `1` = only the first screen's buttons, `2` = also the screens they open |
+| `AUTOTEST_MAX_TEST_CASES` | `10` | Test cases written per upload |
+| `AUTOTEST_LAUNCH_TIMEOUT_SECONDS` | `60` | Wait for the first screen and for promo screens to close |
+| `APPIUM_TRANSIENT_TIMEOUT_SECONDS` | `45` | During a test, wait this long for a splash/promo/ad screen to close |
+
+API: `POST /api/v1/projects/{projectId}/app-versions/{versionId}/auto-test` starts it again,
+`GET …/{versionId}/exploration` returns the screen map and `GET …/exploration/screens/S1/screenshot`
+a screenshot.
 
 ### Results
 
@@ -260,6 +305,8 @@ and `uiautomator=…` are also accepted.
 | *Appium is not running at http://localhost:4723* | Run `appium` in a terminal and keep it open |
 | *adb was not found* | Install Android Studio, or set `ANDROID_HOME` / `ADB_PATH` |
 | Run fails with *Could not find adb* / *ANDROID_HOME* in `run.log` | Appium was started before `ANDROID_HOME` was set: close it and run `appium` in a new terminal |
+| *The instrumentation process cannot be initialized*, or "System UI isn't responding" on the emulator | The emulator is short of memory and Android killed Appium's helper. Give the virtual device more RAM (Device Manager → ✎ Edit → Show Advanced Settings → RAM, e.g. 6144 MB) and close other heavy apps |
+| Automatic testing says *Couldn't explore the app … INSTALL_FAILED_NO_MATCHING_ABIS* | The APK only has native code for real phones (ARM). Use an emulator image that translates ARM (Google APIs / Google Play images on API 30+) |
 
 ## 📐 REST API Endpoints Overview
 

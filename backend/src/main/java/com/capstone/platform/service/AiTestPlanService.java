@@ -3,18 +3,24 @@ package com.capstone.platform.service;
 import com.capstone.platform.dto.aiplan.AiTestPlanResponse;
 import com.capstone.platform.dto.testcase.TestCaseResponse;
 import com.capstone.platform.exception.ResourceNotFoundException;
+import com.capstone.platform.model.AppExploration;
 import com.capstone.platform.model.AppVersion;
 import com.capstone.platform.model.Artifact;
 import com.capstone.platform.model.Project;
 import com.capstone.platform.model.TestCase;
+import com.capstone.platform.repository.AppExplorationRepository;
 import com.capstone.platform.repository.AppVersionRepository;
 import com.capstone.platform.repository.ArtifactRepository;
 import com.capstone.platform.repository.ProjectRepository;
 import com.capstone.platform.repository.TestCaseRepository;
+import com.capstone.platform.runner.explore.AutoTestService;
+import com.capstone.platform.runner.explore.ExplorationTestGenerator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -40,6 +46,9 @@ public class AiTestPlanService {
     private final ArtifactRepository artifactRepository;
     private final TestCaseRepository testCaseRepository;
     private final ObjectMapper objectMapper;
+    private final AppExplorationRepository explorationRepository;
+    private final ExplorationTestGenerator explorationTestGenerator;
+    private final int maxExploredTestCases;
 
     public AiTestPlanService(GeminiAiService geminiAiService,
                              ProjectRepository projectRepository,
@@ -47,12 +56,33 @@ public class AiTestPlanService {
                              ArtifactRepository artifactRepository,
                              TestCaseRepository testCaseRepository,
                              ObjectMapper objectMapper) {
+        this(geminiAiService, projectRepository, appVersionRepository, artifactRepository, testCaseRepository,
+                objectMapper, null, null, 10);
+    }
+
+    /**
+     * With an exploration repository and generator, test cases come from the app's real screens
+     * (recorded by the explorer on the emulator) instead of being guessed from the package name.
+     */
+    @Autowired
+    public AiTestPlanService(GeminiAiService geminiAiService,
+                             ProjectRepository projectRepository,
+                             AppVersionRepository appVersionRepository,
+                             ArtifactRepository artifactRepository,
+                             TestCaseRepository testCaseRepository,
+                             ObjectMapper objectMapper,
+                             AppExplorationRepository explorationRepository,
+                             ExplorationTestGenerator explorationTestGenerator,
+                             @Value("${app.autotest.max-test-cases:10}") int maxExploredTestCases) {
         this.geminiAiService = geminiAiService;
         this.projectRepository = projectRepository;
         this.appVersionRepository = appVersionRepository;
         this.artifactRepository = artifactRepository;
         this.testCaseRepository = testCaseRepository;
         this.objectMapper = objectMapper;
+        this.explorationRepository = explorationRepository;
+        this.explorationTestGenerator = explorationTestGenerator;
+        this.maxExploredTestCases = maxExploredTestCases;
     }
 
     public AiTestPlanResponse generateAndSaveTestPlan(String projectId, String versionId) {
@@ -112,6 +142,19 @@ public class AiTestPlanService {
             appImprovements = buildFallbackImprovements();
         }
 
+        // Test cases written from the app's real screens win over guessed ones: their locators exist.
+        Optional<List<TestCase>> fromScreens = testCasesFromRealScreens(appVersion, appName);
+        if (fromScreens.isPresent() || autoTestInProgress(appVersion)) {
+            List<TestCase> real = fromScreens.orElse(List.of());
+            if (real.isEmpty()) {
+                log.info("Version {} is still being explored on the emulator; its test cases will come from the real screens",
+                        versionId);
+            }
+            return new AiTestPlanResponse(projectId, versionId, appName, packageName, version, testPlan,
+                    real.stream().map(this::toTestCaseResponse).toList(), appImprovements,
+                    geminiAiService.getModelId(), Instant.now(), real.size());
+        }
+
         // Persist generated candidate test cases directly into MongoDB
         List<TestCase> entitiesToSave = new ArrayList<>();
         for (RawTestCase rtc : rawTestCases) {
@@ -151,6 +194,36 @@ public class AiTestPlanService {
                 Instant.now(),
                 savedEntities.size()
         );
+    }
+
+    /**
+     * Test cases for this version written from the explorer's record of the real screens: the ones
+     * automatic testing already saved, or new ones from the latest completed exploration.
+     */
+    private Optional<List<TestCase>> testCasesFromRealScreens(AppVersion appVersion, String appName) {
+        if (explorationRepository == null || explorationTestGenerator == null) {
+            return Optional.empty();
+        }
+        List<TestCase> existing = testCaseRepository.findByAppVersionId(appVersion.getId()).stream()
+                .filter(tc -> ExplorationTestGenerator.BY_EXPLORER.equals(tc.getGeneratedBy())
+                        || ExplorationTestGenerator.BY_AI.equals(tc.getGeneratedBy()))
+                .filter(tc -> !"ARCHIVED".equals(tc.getStatus()))
+                .toList();
+        if (!existing.isEmpty()) {
+            return Optional.of(existing);
+        }
+        Optional<AppExploration> exploration = explorationRepository
+                .findFirstByAppVersionIdAndStatusOrderByStartedAtDesc(appVersion.getId(), "COMPLETED");
+        if (exploration.isEmpty()) {
+            return Optional.empty();
+        }
+        List<TestCase> generated = explorationTestGenerator.generate(exploration.get(), appVersion, appName,
+                maxExploredTestCases);
+        return generated.isEmpty() ? Optional.empty() : Optional.of(testCaseRepository.saveAll(generated));
+    }
+
+    private static boolean autoTestInProgress(AppVersion appVersion) {
+        return appVersion.getAutoTestStatus() != null && AutoTestService.ACTIVE.contains(appVersion.getAutoTestStatus());
     }
 
     private String inspectApkArtifact(AppVersion appVersion) {
@@ -269,11 +342,20 @@ public class AiTestPlanService {
         if (stepsArray.isArray()) {
             int idx = 1;
             for (JsonNode st : stepsArray) {
+                String action = st.path("action").asText("CLICK").trim().toUpperCase(Locale.ROOT);
+                String value = st.path("value").isNull() ? null : st.path("value").asText("").trim();
+                if ("SWIPE".equals(action)) {
+                    // Only the four directions can run; drop "LANDSCAPE" and the like.
+                    value = value == null ? "" : value.toUpperCase(Locale.ROOT);
+                    if (!List.of("UP", "DOWN", "LEFT", "RIGHT").contains(value)) {
+                        continue;
+                    }
+                }
                 steps.add(TestCase.TestStep.builder()
-                        .order(st.path("order").asInt(idx++))
-                        .action(st.path("action").asText("CLICK"))
+                        .order(idx++)
+                        .action(action)
                         .target(st.path("target").asText("element"))
-                        .value(st.path("value").asText(""))
+                        .value(value == null || value.isEmpty() ? null : value)
                         .description(st.path("description").asText("Execute test step"))
                         .build());
             }

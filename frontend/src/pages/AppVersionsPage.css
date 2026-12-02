@@ -290,3 +290,20 @@
 .meta-copy-icon-btn:hover {
   color: #fff;
 }
+
+/* Automatic testing column */
+.meta-autotest-cell { min-width: 200px; max-width: 320px; }
+.meta-autotest-msg {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--meta-text-muted);
+  white-space: normal;
+}
+.meta-autotest-link {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--meta-cyan);
+}
+.meta-row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }

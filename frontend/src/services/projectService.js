@@ -1,4 +1,4 @@
-import { request } from './api';
+import { request, requestBlob } from './api';
 
 export const projectService = {
   async getProjects() {
@@ -24,11 +24,25 @@ export const projectService = {
     return await request(`/projects/${projectId}/app-versions`, { method: 'GET' });
   },
 
-  async createAppVersion(projectId, version, platform = 'ANDROID', packageName = 'com.example.calculator') {
+  // The package name is read from the APK when it is uploaded, so it is optional here.
+  async createAppVersion(projectId, version, platform = 'ANDROID', packageName = null) {
     return await request(`/projects/${projectId}/app-versions`, {
       method: 'POST',
-      body: { version, platform, packageName }
+      body: { version, platform, ...(packageName ? { packageName } : {}) }
     });
+  },
+
+  // Automatic testing: explore the app on the emulator, write tests from its real screens, run them.
+  async restartAutoTest(projectId, versionId) {
+    return await request(`/projects/${projectId}/app-versions/${versionId}/auto-test`, { method: 'POST' });
+  },
+
+  async getExploration(projectId, versionId) {
+    return await request(`/projects/${projectId}/app-versions/${versionId}/exploration`, { method: 'GET' }, 0);
+  },
+
+  async getExplorationScreenshot(projectId, versionId, screenKey) {
+    return await requestBlob(`/projects/${projectId}/app-versions/${versionId}/exploration/screens/${screenKey}/screenshot`);
   },
 
   async getTestCases(projectId) {

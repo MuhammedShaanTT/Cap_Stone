@@ -95,3 +95,16 @@ export async function request(endpoint, options = {}, retries = 1) {
     throw error;
   }
 }
+
+/** GET a binary resource (e.g. a screenshot) with the auth header, as a Blob. */
+export async function requestBlob(endpoint) {
+  const url = endpoint.startsWith('/api') ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const token = getAuthToken();
+  const response = await fetch(url, {
+    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+  });
+  if (!response.ok) {
+    throw new Error(`API Error [${response.status}]`);
+  }
+  return await response.blob();
+}

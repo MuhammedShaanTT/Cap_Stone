@@ -58,4 +58,14 @@ class StepSpecTest {
         assertNotNull(StepSpec.from(step("WAIT", "spinner", null)).locator());
         assertEquals(500, StepSpec.from(step("WAIT", null, "500")).waitMs());
     }
+
+    @Test
+    void assertValuesThatDescribeTheCheckAreNotTextComparisons() {
+        assertNull(StepSpec.from(step("ASSERT", "title", "visible")).value());
+        assertNull(StepSpec.from(step("ASSERT", "title", " Displayed ")).value());
+        assertNull(StepSpec.from(step("ASSERT", "title", "")).value());
+        assertNull(StepSpec.from(step("CLICK", "login", "")).value());
+        assertEquals("Visible results", StepSpec.from(step("ASSERT", "title", "Visible results")).value());
+        assertEquals("", StepSpec.from(step("TYPE", "email", "")).value(), "typing nothing clears the field");
+    }
 }

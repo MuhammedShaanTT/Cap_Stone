@@ -261,6 +261,14 @@ public class GeminiAiService {
         return callGeminiJson(prompt);
     }
 
+    /** Sends a prompt that asks for JSON and returns the raw JSON text, or null when Gemini is unavailable. */
+    public String generateJson(String prompt) {
+        if (!isAvailable()) {
+            return null;
+        }
+        return callGeminiJson(prompt);
+    }
+
     private String callGeminiJson(String prompt) {
         try {
             String url = String.format(

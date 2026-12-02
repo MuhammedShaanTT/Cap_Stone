@@ -1,11 +1,43 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { projectService } from '../services/projectService';
 import { qualityService } from '../services/qualityService';
 import { useToast } from '../context/ToastContext';
 import AiPlanViewer from '../components/Console/AiPlanViewer';
+import ExplorationViewer from '../components/Console/ExplorationViewer';
 import './AppVersionsPage.css';
 import DeviceStatusBanner from '../components/Device/DeviceStatusBanner';
+
+const AUTOTEST_ACTIVE = ['PENDING', 'WAITING_FOR_DEVICE', 'EXPLORING', 'GENERATING'];
+const PIPELINE_ACTIVE = ['PENDING', 'QUEUED', 'RUNNING'];
+
+/** Pill for a version's automatic testing state, using its pipeline run once tests are queued. */
+function autoTestPill(v, pipeline) {
+  switch (v.autoTestStatus) {
+    case 'PENDING':
+      return { cls: 'pill-info', label: '⏳ Starting' };
+    case 'WAITING_FOR_DEVICE':
+      return { cls: 'pill-warning', label: '⏸ Waiting for emulator' };
+    case 'EXPLORING':
+      return { cls: 'pill-info', label: '🔍 Exploring app' };
+    case 'GENERATING':
+      return { cls: 'pill-info', label: '✍️ Writing tests' };
+    case 'QUEUED': {
+      if (!pipeline) return { cls: 'pill-info', label: '▶ Tests queued' };
+      const total = pipeline.testRunCount ?? 0;
+      const passed = pipeline.testPassCount ?? 0;
+      if (pipeline.status === 'SUCCEEDED') return { cls: 'pill-clean', label: `✅ ${passed}/${total} passed` };
+      if (pipeline.status === 'FAILED') return { cls: 'pill-threat', label: `❌ ${passed}/${total} passed` };
+      return { cls: 'pill-info', label: `▶ Running ${total} test${total === 1 ? '' : 's'}` };
+    }
+    case 'FAILED':
+      return { cls: 'pill-threat', label: '⚠ Could not test' };
+    case 'SKIPPED':
+      return { cls: 'pill-warning', label: 'Not tested' };
+    default:
+      return null;
+  }
+}
 
 export default function AppVersionsPage() {
   const { projectId } = useParams();
@@ -19,7 +51,7 @@ export default function AppVersionsPage() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [versionTarget, setVersionTarget] = useState('auto');
   const [customVersionTag, setCustomVersionTag] = useState('');
-  const [autoAiPlan, setAutoAiPlan] = useState(true);
+  const [autoAiPlan, setAutoAiPlan] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadSuccessResult, setUploadSuccessResult] = useState(null);
@@ -32,26 +64,67 @@ export default function AppVersionsPage() {
   const [showAddTagModal, setShowAddTagModal] = useState(false);
   const [newTagInput, setNewTagInput] = useState('');
 
+  // Automatic testing: pipeline runs by id, the exploration being viewed, version being restarted
+  const [pipelinesById, setPipelinesById] = useState({});
+  const [explorationVersion, setExplorationVersion] = useState(null);
+  const [restartingId, setRestartingId] = useState(null);
+
   // Copy Tooltip state
   const [copiedHash, setCopiedHash] = useState(null);
   const fileInputRef = useRef(null);
 
-  const fetchVersions = useCallback(async () => {
+  const fetchVersions = useCallback(async (quiet = false) => {
     if (!projectId) return;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const data = await projectService.getAppVersions(projectId);
-      setVersions(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setVersions(list);
+      if (list.some((v) => v.autoTestPipelineRunId)) {
+        try {
+          const runs = await projectService.getPipelineRuns(projectId);
+          const byId = {};
+          (Array.isArray(runs) ? runs : []).forEach((r) => { byId[r.id] = r; });
+          setPipelinesById(byId);
+        } catch (_) {
+          // pipeline status is a nice-to-have here
+        }
+      }
     } catch (err) {
-      notifyError(err.message || 'Could not load app versions');
+      if (!quiet) notifyError(err.message || 'Could not load app versions');
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [projectId, notifyError]);
 
   useEffect(() => {
     fetchVersions();
   }, [fetchVersions]);
+
+  // While a version is being explored or its tests are running, refresh every few seconds.
+  const anyActive = versions.some((v) =>
+    AUTOTEST_ACTIVE.includes(v.autoTestStatus)
+    || (v.autoTestStatus === 'QUEUED'
+      && (!pipelinesById[v.autoTestPipelineRunId]
+        || PIPELINE_ACTIVE.includes(pipelinesById[v.autoTestPipelineRunId].status))));
+  useEffect(() => {
+    if (!anyActive) return undefined;
+    const timer = setInterval(() => fetchVersions(true), 4000);
+    return () => clearInterval(timer);
+  }, [anyActive, fetchVersions]);
+
+  const restartAutoTest = async (v) => {
+    setRestartingId(v.id);
+    try {
+      await projectService.restartAutoTest(projectId, v.id);
+      notifyInfo(`v${v.version} will be installed on the emulator again, explored and tested.`, 'Automatic testing');
+      await fetchVersions(true);
+    } catch (err) {
+      notifyError(err.message || 'Could not start automatic testing');
+    } finally {
+      setRestartingId(null);
+    }
+  };
 
   // Drag and drop handlers
   const handleDrag = (e) => {
@@ -159,7 +232,13 @@ export default function AppVersionsPage() {
         versionId: res.id
       });
 
-      notifySuccess(`Uploaded "${selectedFile.name}" (SHA-256 Verified)`, 'Artifact Ingested');
+      if (res.autoTestStatus === 'PENDING' || res.autoTestStatus === 'WAITING_FOR_DEVICE') {
+        notifySuccess(`Uploaded "${selectedFile.name}". It will be installed on the emulator, explored, and tests written from its real screens will run automatically.`, 'Automatic testing started');
+      } else if (res.autoTestStatus === 'SKIPPED') {
+        notifyInfo(res.autoTestMessage || 'This file can\'t be tested on a device.', 'Uploaded, not tested');
+      } else {
+        notifySuccess(`Uploaded "${selectedFile.name}" (SHA-256 Verified)`, 'Artifact Ingested');
+      }
       setSelectedFile(null);
       setCustomVersionTag('');
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -208,7 +287,7 @@ export default function AppVersionsPage() {
         <div>
           <h1 className="meta-page-title">Binary Dropzone & Artifact Integrity</h1>
           <p className="meta-page-sub">
-            MetaDefender-style zero-trust mobile binary ingestion. Upload Android APK files for automated SHA-256 hashing and Gemini 2.5 Flash quality synthesis.
+            Upload an Android APK and it is tested automatically: the platform installs it on the emulator, explores its real screens, writes test cases from them and runs them.
           </p>
         </div>
         <div className="meta-header-actions">
@@ -312,7 +391,7 @@ export default function AppVersionsPage() {
                 onChange={(e) => setAutoAiPlan(e.target.checked)}
               />
               <span>
-                🧠 <strong>Synthesize AI Test Plan & Appium Test Cases with Gemini 2.5 Flash</strong> immediately after upload
+                🧠 <strong>Also write a Gemini test plan</strong> (strategy and improvement ideas) after upload. Test cases come from the app's real screens either way.
               </span>
             </label>
           </div>
@@ -427,6 +506,7 @@ export default function AppVersionsPage() {
                   <th>PLATFORM</th>
                   <th>PACKAGE NAME</th>
                   <th>BINARY STATUS</th>
+                  <th>AUTOMATIC TESTING</th>
                   <th>INTEGRITY / SHA-256</th>
                   <th>ACTIONS</th>
                 </tr>
@@ -450,7 +530,7 @@ export default function AppVersionsPage() {
                       </td>
                       <td>
                         <code className="code-font meta-pkg-name">
-                          {v.packageName || 'com.example.calculator'}
+                          {v.packageName || '-'}
                         </code>
                       </td>
                       <td>
@@ -461,6 +541,24 @@ export default function AppVersionsPage() {
                         ) : (
                           <span className="pill pill-warning">🟡 NO BINARY</span>
                         )}
+                      </td>
+                      <td className="meta-autotest-cell">
+                        {(() => {
+                          const pipeline = pipelinesById[v.autoTestPipelineRunId];
+                          const pill = autoTestPill(v, pipeline);
+                          if (!pill) return <span style={{ color: 'var(--meta-text-dim)' }}>-</span>;
+                          return (
+                            <>
+                              <span className={`pill ${pill.cls}`}>{pill.label}</span>
+                              {v.autoTestMessage && <div className="meta-autotest-msg">{v.autoTestMessage}</div>}
+                              {v.autoTestPipelineRunId && (
+                                <Link className="meta-autotest-link" to={`/app/projects/${projectId}/test-runs`}>
+                                  View test runs →
+                                </Link>
+                              )}
+                            </>
+                          );
+                        })()}
                       </td>
                       <td>
                         {v.checksum ? (
@@ -481,13 +579,34 @@ export default function AppVersionsPage() {
                         )}
                       </td>
                       <td>
-                        <button
-                          onClick={() => runAiPlan(v.id)}
-                          className="btn btn-secondary btn-sm"
-                          disabled={generatingAiPlan}
-                        >
-                          🧠 AI Plan
-                        </button>
+                        <div className="meta-row-actions">
+                          {v.autoTestExplorationId && (
+                            <button
+                              onClick={() => setExplorationVersion(v)}
+                              className="btn btn-outline btn-sm"
+                              title="Screens the explorer found on the emulator"
+                            >
+                              🔍 Screens
+                            </button>
+                          )}
+                          {hasBinary && !AUTOTEST_ACTIVE.includes(v.autoTestStatus) && v.autoTestStatus !== 'SKIPPED' && (
+                            <button
+                              onClick={() => restartAutoTest(v)}
+                              className="btn btn-outline btn-sm"
+                              disabled={restartingId === v.id}
+                              title="Install on the emulator again, explore and run fresh tests"
+                            >
+                              {restartingId === v.id ? 'Starting…' : '▶ Test again'}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => runAiPlan(v.id)}
+                            className="btn btn-secondary btn-sm"
+                            disabled={generatingAiPlan}
+                          >
+                            🧠 AI Plan
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -497,6 +616,14 @@ export default function AppVersionsPage() {
           </div>
         )}
       </div>
+
+      {explorationVersion && (
+        <ExplorationViewer
+          projectId={projectId}
+          version={explorationVersion}
+          onClose={() => setExplorationVersion(null)}
+        />
+      )}
 
       {/* Add Version Tag Modal */}
       {showAddTagModal && (

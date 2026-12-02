@@ -261,4 +261,58 @@ class AppiumTestExecutorTest {
         assertTrue(result.healingEvents().isEmpty());
         verify(driver, never()).getPageSource();
     }
+
+    @Test
+    void waitsForAPromoScreenToCloseBeforeTheNextStep() {
+        WebElement button = element("Play");
+        when(driver.findElement(AppiumBy.id("play"))).thenReturn(button);
+        when(driver.executeScript("mobile: getCurrentActivity"))
+                .thenReturn(".PromoScreen", ".PromoScreen", ".WelcomeActivity");
+        RunLog log = new RunLog();
+        TestCase tc = TestCase.builder().id("tc1").name("t").steps(List.of(step(1, "CLICK", "play", null))).build();
+
+        ExecutionResult result = new AppiumTestExecutor(r -> driver, props).execute(
+                new ExecutionRequest(TestRun.builder().id("r1").build(), tc, appVersion, null, log));
+
+        assertEquals("PASSED", result.status());
+        assertTrue(log.toString().contains("Waiting for PromoScreen to close"), log.toString());
+        assertTrue(log.toString().contains("PromoScreen closed"), log.toString());
+        verify(button).click();
+    }
+
+    @Test
+    void closesAndroidsNotRespondingDialogAndRetriesTheStep() {
+        boolean[] dialogOpen = {true};
+        WebElement button = element("Login");
+        WebElement waitButton = element("Wait");
+        doAnswer(inv -> {
+            dialogOpen[0] = false;
+            return null;
+        }).when(waitButton).click();
+        when(driver.findElement(AppiumBy.id("login_btn"))).thenAnswer(inv -> {
+            if (dialogOpen[0]) throw new NoSuchElementException("covered by a dialog");
+            return button;
+        });
+        when(driver.findElements(AppiumBy.id("android:id/aerr_wait")))
+                .thenAnswer(inv -> dialogOpen[0] ? List.of(waitButton) : List.of());
+        when(driver.queryAppState("com.example.calculator")).thenReturn(ApplicationState.RUNNING_IN_FOREGROUND);
+        RunLog log = new RunLog();
+        TestCase tc = TestCase.builder().id("tc1").name("t").steps(List.of(step(1, "CLICK", "login_btn", null))).build();
+
+        ExecutionResult result = new AppiumTestExecutor(r -> driver, props).execute(
+                new ExecutionRequest(TestRun.builder().id("r1").build(), tc, appVersion, null, log));
+
+        assertEquals("PASSED", result.status(), result.errorMessage());
+        verify(waitButton).click();
+        verify(button).click();
+        assertTrue(log.toString().contains("isn't responding"), log.toString());
+    }
+
+    @Test
+    void onlyHelperCrashesAreRetriedWhenStartingASession() {
+        assertTrue(AppiumDriverFactory.helperCrashed(new SessionNotCreatedException(
+                "Could not start a new session. Response code 500. Message: The instrumentation process cannot be initialized.")));
+        assertFalse(AppiumDriverFactory.helperCrashed(new SessionNotCreatedException(
+                "Could not start a new session. Message: Cannot start the 'com.example' application")));
+    }
 }

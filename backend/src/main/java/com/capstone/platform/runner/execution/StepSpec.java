@@ -23,6 +23,8 @@ public record StepSpec(int order, String action, Locator locator, String value, 
     public static final Set<String> ACTIONS = Set.of("CLICK", "TYPE", "ASSERT", "WAIT", "SWIPE", "BACK");
     public static final Set<String> DIRECTIONS = Set.of("UP", "DOWN", "LEFT", "RIGHT");
     static final long MAX_WAIT_MS = 60_000;
+    static final Set<String> VISIBILITY_WORDS = Set.of("visible", "is visible", "displayed", "is displayed",
+            "shown", "is shown", "present", "exists", "true");
 
     /** @throws StepFailure with INVALID_STEP when the step cannot be executed as written */
     public static StepSpec from(TestStep step) {
@@ -33,6 +35,12 @@ public record StepSpec(int order, String action, Locator locator, String value, 
         }
         boolean hasTarget = step.getTarget() != null && !step.getTarget().isBlank();
         String value = step.getValue();
+        if (!"TYPE".equals(action) && value != null && value.isBlank()) {
+            value = null; // "" from a form or generator means "no value", not "expect empty text"
+        }
+        if ("ASSERT".equals(action) && value != null && VISIBILITY_WORDS.contains(value.trim().toLowerCase(Locale.ROOT))) {
+            value = null; // "visible"/"displayed" describe the check itself, not the element's text
+        }
         Locator locator = hasTarget ? Locator.parse(step.getTarget()) : null;
 
         switch (action) {
