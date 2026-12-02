@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { healingService } from '../services/healingService';
 import { useToast } from '../context/ToastContext';
+import { RefreshCw } from 'lucide-react';
 import { humanize } from '../utils/format';
 import './HealingPage.css';
 
@@ -190,7 +191,7 @@ export default function HealingPage() {
           </p>
         </div>
         <div className="meta-header-actions">
-          <button onClick={load} className="btn btn-secondary" disabled={loading}>Refresh</button>
+          <button onClick={load} className="btn btn-secondary" disabled={loading} title="Reload proposals" aria-label="Reload proposals"><RefreshCw size={16} /></button>
         </div>
       </div>
 

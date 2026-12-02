@@ -30,6 +30,11 @@ export default function AppShell() {
     }
   }, [projectId, projects, activeProject, setActiveProject]);
 
+  // A new page starts at the top, like a normal page load.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   // Periodic health ping to /actuator/health
   useEffect(() => {
     const checkHealth = async () => {
@@ -192,7 +197,10 @@ export default function AppShell() {
         </header>
 
         <main className="meta-page-body">
-          <Outlet />
+          {/* Keyed by path so each page change replays the short fade and rise */}
+          <div key={location.pathname} className="meta-page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 

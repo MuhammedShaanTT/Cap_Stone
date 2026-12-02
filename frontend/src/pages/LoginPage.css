@@ -7,6 +7,7 @@
   background: var(--surface-page);
 }
 .meta-login-card {
+  animation: meta-rise 360ms var(--ease) backwards;
   width: 100%;
   max-width: 380px;
   display: flex;
