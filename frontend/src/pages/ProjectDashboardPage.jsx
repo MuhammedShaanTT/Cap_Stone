@@ -5,6 +5,7 @@ import { qualityService } from '../services/qualityService';
 import { useToast } from '../context/ToastContext';
 import { useProject } from '../context/ProjectContext';
 import { Upload } from 'lucide-react';
+import { useCountUp } from '../hooks/useCountUp';
 import './ProjectDashboardPage.css';
 
 export default function ProjectDashboardPage() {
@@ -57,6 +58,10 @@ export default function ProjectDashboardPage() {
   const testCount = metrics?.testCaseCount ?? metrics?.totalTestCases ?? 0;
   const scanCount = metrics?.securityScanCount ?? metrics?.totalSecurityScans ?? 0;
 
+  const shownVer = useCountUp(verCount);
+  const shownTests = useCountUp(testCount);
+  const shownScans = useCountUp(scanCount);
+
   // Determine current posture verdict
   const verdict = latestAnalysis?.recommendation || (scanCount > 0 ? 'NEEDS REVIEW' : 'AWAITING SCAN');
   const isHold = verdict === 'HOLD';
@@ -96,15 +101,15 @@ export default function ProjectDashboardPage() {
       <div className="meta-metrics-grid">
         <Link to={`/app/projects/${projectId}/versions`} className="meta-metric-card">
           <span className="meta-metric-label">App versions</span>
-          <span className="meta-metric-val">{loading ? '–' : verCount}</span>
+          <span className="meta-metric-val">{loading ? '–' : shownVer}</span>
         </Link>
         <Link to={`/app/projects/${projectId}/test-cases`} className="meta-metric-card">
           <span className="meta-metric-label">Test cases</span>
-          <span className="meta-metric-val">{loading ? '–' : testCount}</span>
+          <span className="meta-metric-val">{loading ? '–' : shownTests}</span>
         </Link>
         <Link to={`/app/projects/${projectId}/scans`} className="meta-metric-card">
           <span className="meta-metric-label">Security scans</span>
-          <span className="meta-metric-val">{loading ? '–' : scanCount}</span>
+          <span className="meta-metric-val">{loading ? '–' : shownScans}</span>
         </Link>
         <Link to={`/app/projects/${projectId}/findings`} className="meta-metric-card">
           <span className="meta-metric-label">Risk score</span>
