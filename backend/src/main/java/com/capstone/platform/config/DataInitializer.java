@@ -191,7 +191,7 @@ public class DataInitializer implements CommandLineRunner {
                 .commitSha("a7f83b2e9c1d045")
                 .branch("main")
                 .triggerType("MANUAL")
-                .status("SUCCESS")
+                .status("SUCCEEDED")
                 .testRunCount(2)
                 .testPassCount(2)
                 .scanCount(1)

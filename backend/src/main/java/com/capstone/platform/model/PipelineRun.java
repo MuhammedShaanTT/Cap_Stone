@@ -30,6 +30,7 @@ public class PipelineRun {
     private String commitSha;
     private String branch;
     private String triggerType;       // PUSH, PR, MANUAL, WEBHOOK
+    private String appVersionId;      // build the pipeline's test runs execute against
 
     @Builder.Default
     private String status = "PENDING"; // PENDING, RUNNING, SUCCEEDED, FAILED, CANCELLED
