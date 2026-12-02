@@ -3,11 +3,15 @@ import { Outlet, NavLink, useNavigate, useParams, useLocation, Link } from 'reac
 import { useAuth } from '../../context/AuthContext';
 import { useProject } from '../../context/ProjectContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  ChevronsUpDown, CircleAlert, FolderOpen, LayoutDashboard, ListChecks, LogOut, Menu, Play,
+  Settings, Shield, Smartphone, Wrench, X,
+} from 'lucide-react';
 import './AppShell.css';
 
 export default function AppShell() {
   const { user, logout } = useAuth();
-  const { projects, activeProject, setActiveProject, refreshProjects } = useProject();
+  const { projects, activeProject, setActiveProject } = useProject();
   const { notifyInfo } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -58,25 +62,25 @@ export default function AppShell() {
 
   const handleSignOut = () => {
     logout();
-    notifyInfo('You have safely signed out of MetaDefender Console.', 'Signed Out');
+    notifyInfo('You are signed out', 'Signed out');
     navigate('/login');
   };
 
   const currentProjectId = activeProject?.id || projectId || (projects.length > 0 ? projects[0].id : '');
 
   // Dynamic breadcrumb generation
-  const pathParts = location.pathname.split('/').filter(Boolean);
+  const pathParts = location.pathname.split('/').filter((p) => p && p !== 'app');
   const getBreadcrumbName = (part) => {
     switch (part) {
       case 'app': return 'Console';
       case 'projects': return 'Projects';
-      case 'dashboard': return 'Threat & Quality Dashboard';
-      case 'versions': return 'Binary Dropzone & Artifacts';
-      case 'test-cases': return 'AI Test Suites';
-      case 'test-runs': return 'CI/CD Pipeline Runs';
-      case 'scans': return 'Vulnerability Scans';
-      case 'findings': return 'Security Findings';
-      case 'healing': return 'Self-Healing Engine';
+      case 'dashboard': return 'Overview';
+      case 'versions': return 'App versions';
+      case 'test-cases': return 'Test cases';
+      case 'test-runs': return 'Test runs';
+      case 'scans': return 'Security scans';
+      case 'findings': return 'Findings';
+      case 'healing': return 'Self-healing';
       case 'settings': return 'Settings';
       default:
         if (part === currentProjectId && activeProject) return activeProject.name;
@@ -84,159 +88,95 @@ export default function AppShell() {
     }
   };
 
+  const projectPath = (tab) => (currentProjectId ? `/app/projects/${currentProjectId}/${tab}` : '/app/projects');
+  const navClass = ({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`;
+  const closeMenu = () => setMobileMenuOpen(false);
+
   return (
     <div className="meta-shell">
-      {/* 1. LEFT SIDEBAR */}
       <aside className={`meta-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="meta-sidebar-header">
           <Link to="/" className="meta-brand-logo">
-            <div className="meta-brand-icon">
-              <span>🛡️</span>
-            </div>
-            <div>
-              <div className="meta-brand-name">AURA<span className="accent">.</span>QA</div>
-              <div className="meta-brand-sub">MetaDefender Platform</div>
-            </div>
+            <span className="meta-brand-mark" aria-hidden="true"><span /></span>
+            <span className="meta-brand-name">Aura QA</span>
           </Link>
-          <button
-            className="meta-sidebar-close-mobile"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label="Close menu"
-          >
-            ✕
+          <button className="meta-sidebar-close-mobile" onClick={closeMenu} aria-label="Close menu">
+            <X size={16} />
           </button>
         </div>
 
-        {/* Navigation Menus */}
+        {projects.length > 0 && (
+          <div className="meta-project-switcher">
+            <select value={currentProjectId} onChange={handleProjectSelect} className="meta-switcher-select" aria-label="Project">
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+              <option value="__NEW__">New project…</option>
+            </select>
+            <ChevronsUpDown size={14} className="meta-switcher-chevron" />
+          </div>
+        )}
+
         <nav className="meta-sidebar-nav">
-          <div className="meta-nav-group-title">CORE VISIBILITY</div>
-          <NavLink
-            to={currentProjectId ? `/app/projects/${currentProjectId}/dashboard` : '/app/projects'}
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">📊</span>
-            <span>Security Dashboard</span>
+          <div className="meta-nav-group-title">Project</div>
+          <NavLink to={projectPath('dashboard')} className={navClass} onClick={closeMenu}>
+            <LayoutDashboard size={16} /><span>Overview</span>
+          </NavLink>
+          <NavLink to={projectPath('versions')} className={navClass} onClick={closeMenu}>
+            <Smartphone size={16} /><span>App versions</span>
+          </NavLink>
+          <NavLink to={projectPath('test-cases')} className={navClass} onClick={closeMenu}>
+            <ListChecks size={16} /><span>Test cases</span>
+          </NavLink>
+          <NavLink to={projectPath('test-runs')} className={navClass} onClick={closeMenu}>
+            <Play size={16} /><span>Test runs</span>
           </NavLink>
 
-          <div className="meta-nav-group-title">ZERO-TRUST AUDIT & AI</div>
-          <NavLink
-            to={currentProjectId ? `/app/projects/${currentProjectId}/versions` : '/app/projects'}
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">📦</span>
-            <span>APK Dropzone & Files</span>
-            <span className="meta-nav-badge">NEW</span>
+          <div className="meta-nav-group-title">Security</div>
+          <NavLink to={projectPath('scans')} className={navClass} onClick={closeMenu}>
+            <Shield size={16} /><span>Security scans</span>
+          </NavLink>
+          <NavLink to={projectPath('findings')} className={navClass} onClick={closeMenu}>
+            <CircleAlert size={16} /><span>Findings</span>
+          </NavLink>
+          <NavLink to={projectPath('healing')} className={navClass} onClick={closeMenu}>
+            <Wrench size={16} /><span>Self-healing</span>
           </NavLink>
 
-          <NavLink
-            to={currentProjectId ? `/app/projects/${currentProjectId}/test-cases` : '/app/projects'}
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">🧪</span>
-            <span>AI Test Cases (Gemini)</span>
+          <div className="meta-nav-group-title">Workspace</div>
+          <NavLink to="/app/projects" end className={navClass} onClick={closeMenu}>
+            <FolderOpen size={16} /><span>All projects</span>
           </NavLink>
-
-          <NavLink
-            to={currentProjectId ? `/app/projects/${currentProjectId}/test-runs` : '/app/projects'}
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">🔄</span>
-            <span>Pipeline Runs</span>
-          </NavLink>
-
-          <NavLink
-            to={currentProjectId ? `/app/projects/${currentProjectId}/scans` : '/app/projects'}
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">🛡️</span>
-            <span>Vulnerability Scans</span>
-          </NavLink>
-
-          <NavLink
-            to={currentProjectId ? `/app/projects/${currentProjectId}/findings` : '/app/projects'}
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">🔍</span>
-            <span>Threat Findings</span>
-          </NavLink>
-
-          <NavLink
-            to={currentProjectId ? `/app/projects/${currentProjectId}/healing` : '/app/projects'}
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">⚡</span>
-            <span>Self-Healing Locators</span>
-          </NavLink>
-
-          <div className="meta-nav-group-title">CENTRAL MANAGEMENT</div>
-          <NavLink
-            to="/app/projects"
-            end
-            className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="meta-nav-icon">📁</span>
-            <span>All Mobile Projects</span>
-          </NavLink>
-
           {currentProjectId && (
-            <NavLink
-              to={`/app/projects/${currentProjectId}/settings`}
-              className={({ isActive }) => `meta-nav-item ${isActive ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <span className="meta-nav-icon">⚙️</span>
-              <span>Project Settings</span>
+            <NavLink to={projectPath('settings')} className={navClass} onClick={closeMenu}>
+              <Settings size={16} /><span>Settings</span>
             </NavLink>
           )}
         </nav>
 
-        {/* Sidebar Footer Status */}
         <div className="meta-sidebar-footer">
           <div className="meta-api-status">
             <span className={`status-dot ${apiOnline ? 'online' : 'offline'}`} />
-            <span>Core API: {apiOnline ? 'Operational (8080)' : 'Disconnected'}</span>
+            <span>{apiOnline ? 'API connected' : 'API not reachable'}</span>
           </div>
           <div className="meta-user-card">
-            <div className="meta-user-avatar">
-              {user?.email?.charAt(0).toUpperCase() || 'U'}
-            </div>
+            <div className="meta-user-avatar">{user?.email?.charAt(0).toUpperCase() || 'U'}</div>
             <div className="meta-user-details">
-              <div className="meta-user-email" title={user?.email}>{user?.email || 'Authenticated User'}</div>
-              <div className="meta-user-role">{user?.role || 'MEMBER'}</div>
+              <div className="meta-user-email" title={user?.email}>{user?.email || 'Signed in'}</div>
             </div>
-            <button
-              onClick={handleSignOut}
-              className="meta-signout-btn"
-              title="Sign Out of Console"
-            >
-              🚪
+            <button onClick={handleSignOut} className="meta-signout-btn" title="Sign out" aria-label="Sign out">
+              <LogOut size={16} />
             </button>
           </div>
         </div>
       </aside>
 
-      {/* 2. MAIN CONTENT AREA */}
       <div className="meta-main-content">
-        {/* Top Navbar */}
         <header className="meta-topbar">
           <div className="meta-topbar-left">
-            <button
-              className="meta-hamburger"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open sidebar"
-            >
-              ☰
+            <button className="meta-hamburger" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">
+              <Menu size={18} />
             </button>
-
-            {/* Breadcrumbs */}
             <div className="meta-breadcrumbs">
               {pathParts.map((part, index) => (
                 <React.Fragment key={index}>
@@ -249,57 +189,14 @@ export default function AppShell() {
             </div>
           </div>
 
-          <div className="meta-topbar-right">
-            {/* Project Switcher Dropdown */}
-            {projects.length > 0 && (
-              <div className="meta-project-switcher">
-                <span className="meta-switcher-label">Target App:</span>
-                <select
-                  value={currentProjectId}
-                  onChange={handleProjectSelect}
-                  className="meta-switcher-select"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      📱 {p.name}
-                    </option>
-                  ))}
-                  <option value="__NEW__">➕ Create New Project...</option>
-                </select>
-              </div>
-            )}
-
-            <button
-              onClick={() => refreshProjects()}
-              className="btn btn-secondary btn-sm"
-              title="Refresh project metrics & data"
-            >
-              ↻ Sync
-            </button>
-
-            <Link
-              to="/"
-              className="btn btn-outline btn-sm"
-              title="Back to Landing Page"
-            >
-              🌐 Home
-            </Link>
-          </div>
         </header>
 
-        {/* Dynamic Nested Page Content */}
         <main className="meta-page-body">
           <Outlet />
         </main>
       </div>
 
-      {/* Mobile Backdrop */}
-      {mobileMenuOpen && (
-        <div
-          className="meta-sidebar-backdrop"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
+      {mobileMenuOpen && <div className="meta-sidebar-backdrop" onClick={closeMenu} />}
     </div>
   );
 }

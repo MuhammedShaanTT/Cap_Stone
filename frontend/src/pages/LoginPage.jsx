@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { ArrowLeft, CircleAlert } from 'lucide-react';
 import './LoginPage.css';
 
 export default function LoginPage() {
@@ -21,12 +22,12 @@ export default function LoginPage() {
     setErrorMsg('');
     try {
       await login(demoEmail, 'password123');
-      notifySuccess(`Signed in as ${demoEmail}`, 'Authentication Successful');
+      notifySuccess(`Signed in as ${demoEmail}`, 'Signed in');
       navigate(redirectPath, { replace: true });
     } catch (err) {
       const msg = err.message || 'Failed to authenticate demo user';
       setErrorMsg(msg);
-      notifyError(msg, 'Sign In Failed');
+      notifyError(msg, 'Not signed in');
     }
   };
 
@@ -40,86 +41,46 @@ export default function LoginPage() {
 
     try {
       await login(email.trim(), password);
-      notifySuccess(`Welcome back, ${email}`, 'Sign In Successful');
+      notifySuccess(`Signed in as ${email}`, 'Signed in');
       navigate(redirectPath, { replace: true });
     } catch (err) {
-      let msg = err.message || 'Invalid credentials or connection error.';
+      let msg = err.message || 'Could not sign in';
       if (msg.includes('401')) {
-        msg = 'Invalid email or password. Please verify your credentials.';
+        msg = 'Wrong email or password';
       } else if (msg.includes('403')) {
-        msg = 'Access denied. Account may be locked or inactive.';
+        msg = 'This account cannot sign in right now';
       }
       setErrorMsg(msg);
-      notifyError(msg, 'Authentication Error');
+      notifyError(msg, 'Not signed in');
     }
   };
 
   return (
     <div className="meta-login-page">
-      <div className="meta-login-background-glow" />
-
       <div className="meta-login-card">
-        {/* Brand Header */}
-        <div className="meta-login-header">
-          <Link to="/" className="meta-login-brand">
-            <div className="meta-login-brand-icon">🛡️</div>
-            <span>AURA<span className="accent">.</span>QA</span>
-          </Link>
-          <div className="meta-login-tagline">
-            MetaDefender Mobile Quality & Zero-Trust Cloud Platform
-          </div>
-        </div>
+        <Link to="/" className="meta-login-brand">
+          <span className="meta-brand-mark" aria-hidden="true"><span /></span>
+          <span>Aura QA</span>
+        </Link>
+        <h1 className="meta-login-title">Sign in</h1>
+        <p className="meta-login-tagline">Automatic testing and security scans for Android apps</p>
 
-        {/* 1-Click Demo Environment Credentials */}
-        <div className="meta-demo-box">
-          <div className="meta-demo-title">
-            <span>🧪</span> DEMO ENVIRONMENT ONE-CLICK ACCESS
-          </div>
-          <div className="meta-demo-buttons">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickSignIn('admin@example.com')}
-              className="meta-demo-btn meta-demo-admin"
-            >
-              <span>⚡ Admin Demo</span>
-              <span className="meta-demo-sub">admin@example.com</span>
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickSignIn('developer@example.com')}
-              className="meta-demo-btn meta-demo-dev"
-            >
-              <span>👤 Developer Demo</span>
-              <span className="meta-demo-sub">developer@example.com</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="meta-login-divider">
-          <span>OR ENTER CREDENTIALS</span>
-        </div>
-
-        {/* Error Alert */}
         {errorMsg && (
           <div className="meta-login-error" role="alert">
-            <span>⚠️</span>
+            <CircleAlert size={16} />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="meta-login-form">
           <div className="meta-form-group">
-            <label htmlFor="login-email">Corporate Email Address</label>
+            <label htmlFor="login-email">Email</label>
             <input
               id="login-email"
               type="email"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. admin@example.com"
               required
               disabled={loading}
               className="meta-input"
@@ -144,31 +105,44 @@ export default function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
               required
               disabled={loading}
               className="meta-input"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn btn-primary btn-lg"
-            style={{ width: '100%', marginTop: '0.5rem' }}
-          >
-            {loading ? 'Authenticating...' : 'Sign In to Console →'}
+          <button type="submit" disabled={loading} className="btn btn-primary btn-lg meta-login-submit">
+            {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
 
-        <div className="meta-login-footer">
-          <Link to="/" className="meta-back-link">
-            ← Back to Public Overview
-          </Link>
-          <span className="meta-footer-note">
-            Targeting backend: <code className="code-font">http://localhost:8080</code>
-          </span>
+        <div className="meta-demo-box">
+          <div className="meta-demo-title">Demo accounts</div>
+          <div className="meta-demo-buttons">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleQuickSignIn('admin@example.com')}
+              className="meta-demo-btn"
+            >
+              <span>Admin</span>
+              <span className="meta-demo-sub">admin@example.com</span>
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleQuickSignIn('developer@example.com')}
+              className="meta-demo-btn"
+            >
+              <span>Developer</span>
+              <span className="meta-demo-sub">developer@example.com</span>
+            </button>
+          </div>
         </div>
+
+        <Link to="/" className="meta-back-link">
+          <ArrowLeft size={14} /> Back to home
+        </Link>
       </div>
     </div>
   );

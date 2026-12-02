@@ -1,0 +1,300 @@
+/* ==========================================================================
+   Shared page pieces: header, cards, tables, forms, modals, empty and loading
+   ========================================================================== */
+.meta-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.meta-page-title {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+.meta-page-sub {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  max-width: 680px;
+}
+.meta-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.meta-card {
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+/* Tables */
+.meta-table-wrap {
+  overflow-x: auto;
+}
+.meta-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.meta-table th {
+  text-align: left;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-muted);
+  height: 32px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+}
+.meta-table td {
+  padding: 10px 12px;
+  height: 48px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+.meta-table th:first-child,
+.meta-table td:first-child {
+  padding-left: 0;
+}
+.meta-table tr:last-child td {
+  border-bottom: 0;
+}
+.meta-table tbody tr:hover td {
+  background: transparent;
+}
+
+/* Forms */
+.meta-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.meta-form-group label,
+.meta-field-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.meta-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--surface-deep);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font: 400 14px var(--font-sans);
+  transition: border-color 150ms var(--ease);
+}
+textarea.meta-input {
+  height: auto;
+  min-height: 88px;
+  padding: 8px 12px;
+  line-height: 20px;
+  resize: vertical;
+}
+select.meta-input {
+  cursor: pointer;
+}
+.meta-input::placeholder {
+  color: var(--text-muted);
+}
+.meta-input:hover {
+  border-color: var(--hairline-strong);
+}
+.meta-input:focus {
+  outline: none;
+  border-color: var(--text-muted);
+}
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+/* Modals */
+.meta-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: grid;
+  place-items: center;
+  z-index: 2000;
+  padding: 16px;
+  animation: meta-fade 160ms var(--ease);
+}
+.meta-modal-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: var(--shadow-float);
+  animation: meta-rise 200ms var(--ease);
+}
+.meta-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.meta-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meta-modal-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.meta-modal-close:hover {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+.meta-modal-form {
+  display: flex;
+  flex-direction: column;
+}
+.meta-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Empty and loading */
+.meta-widget-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.meta-loading-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.meta-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--hairline-strong);
+  border-top-color: var(--text-secondary);
+  border-radius: 50%;
+  animation: meta-spin 800ms linear infinite;
+  flex: none;
+}
+
+/* Search, drawers, row actions */
+.meta-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.meta-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.meta-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.meta-drawer-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.meta-drawer-desc {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--text-secondary);
+}
+.meta-drawer-heading {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-top: 8px;
+}
+
+/* Logo mark */
+.meta-brand-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--text-primary);
+  display: grid;
+  place-items: center;
+}
+.meta-brand-mark span {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--surface-page);
+}
+
+/* Small helpers */
+.meta-count-text {
+  margin-left: auto;
+  font: 400 12px var(--font-mono);
+  color: var(--text-muted);
+}
+
+.meta-muted { color: var(--text-muted); }
+.meta-mono { font-family: var(--font-mono); font-size: 12px; }
+.meta-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meta-section-title .meta-count {
+  margin-left: auto;
+  font: 400 12px var(--font-mono);
+  color: var(--text-muted);
+}
+
+@keyframes meta-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes meta-fade {
+  from { opacity: 0; }
+}
+@keyframes meta-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}

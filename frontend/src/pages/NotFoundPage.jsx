@@ -3,28 +3,15 @@ import { Link } from 'react-router-dom';
 
 export default function NotFoundPage() {
   return (
-    <div style={{
-      minHeight: '80vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      textAlign: 'center',
-      padding: '2rem'
-    }}>
-      <div style={{
-        maxWidth: '460px',
-        background: 'var(--meta-bg-card)',
-        border: '1px solid var(--meta-border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '2.5rem'
-      }}>
-        <div style={{ fontSize: '3rem', marginBottom: '0.5rem' }}>🧭</div>
-        <h1 style={{ fontSize: '1.6rem', color: '#fff', marginBottom: '0.5rem' }}>404 — Page Not Found</h1>
-        <p style={{ fontSize: '0.85rem', color: 'var(--meta-text-muted)', marginBottom: '1.5rem' }}>
-          The requested console view or route does not exist or has been relocated.
+    <div style={{ minHeight: '80vh', display: 'grid', placeItems: 'center', padding: 24 }}>
+      <div style={{ maxWidth: 400 }}>
+        <div className="meta-mono meta-muted" style={{ marginBottom: 8 }}>404</div>
+        <h1 className="meta-page-title">This page does not exist</h1>
+        <p className="meta-page-sub" style={{ marginBottom: 24 }}>
+          The link may be old, or the page has moved.
         </p>
-        <Link to="/app/projects" className="btn btn-primary">
-          Back to Central Management &rarr;
+        <Link to="/app/projects" className="btn btn-secondary">
+          Go to projects
         </Link>
       </div>
     </div>

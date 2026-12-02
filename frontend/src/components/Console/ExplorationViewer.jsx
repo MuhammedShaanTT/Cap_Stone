@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { projectService } from '../../services/projectService';
 import './ExplorationViewer.css';
+import { X } from 'lucide-react';
+import { humanize } from '../../utils/format';
 
 const OUTCOME_LABEL = {
   NAVIGATED: 'opened',
@@ -59,7 +61,7 @@ export default function ExplorationViewer({ projectId, version, onClose }) {
       .catch((err) => {
         if (cancelled) return;
         setError(err.message && err.message.includes('[404]')
-          ? 'This version has not been explored yet.'
+          ? 'This version has not been explored yet'
           : (err.message || 'Could not load the exploration'));
       });
     return () => { cancelled = true; };
@@ -74,9 +76,9 @@ export default function ExplorationViewer({ projectId, version, onClose }) {
       <div className="meta-modal-card explore-modal" onClick={(e) => e.stopPropagation()}>
         <div className="meta-modal-header">
           <div className="meta-modal-title">
-            <span>🔍</span> Screens explored for v{version.version}
+            Screens explored for v{version.version}
           </div>
-          <button className="meta-modal-close" onClick={onClose}>✕</button>
+          <button className="meta-modal-close" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 
         {error && <div className="explore-note explore-note-warn">{error}</div>}
@@ -86,10 +88,10 @@ export default function ExplorationViewer({ projectId, version, onClose }) {
           <>
             <div className="explore-summary">
               <span className={`pill ${exploration.status === 'COMPLETED' ? 'pill-clean' : exploration.status === 'RUNNING' ? 'pill-info' : 'pill-threat'}`}>
-                {exploration.status}
+                {humanize(exploration.status)}
               </span>
-              <span><strong>{screens.length}</strong> screen(s)</span>
-              <span><strong>{taps.length}</strong> tap(s)</span>
+              <span><strong>{screens.length}</strong> {screens.length === 1 ? "screen" : "screens"}</span>
+              <span><strong>{taps.length}</strong> {taps.length === 1 ? "tap" : "taps"}</span>
               {exploration.device && <span>on <code>{exploration.device}</code></span>}
               {exploration.launchMillis != null && <span>first screen after {(exploration.launchMillis / 1000).toFixed(1)}s</span>}
               {exploration.transientScreens?.length > 0 && (
@@ -135,7 +137,7 @@ export default function ExplorationViewer({ projectId, version, onClose }) {
               <div className="meta-table-wrap explore-taps">
                 <table className="meta-table">
                   <thead>
-                    <tr><th>ON</th><th>TAPPED</th><th>RESULT</th></tr>
+                    <tr><th>On screen</th><th>Tapped</th><th>Result</th></tr>
                   </thead>
                   <tbody>
                     {taps.map((t, i) => (

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useProject } from '../context/ProjectContext';
 import { useToast } from '../context/ToastContext';
+import { Plus, RefreshCw, Search, X } from 'lucide-react';
 import './ProjectListPage.css';
 
 export default function ProjectListPage() {
@@ -35,7 +36,7 @@ export default function ProjectListPage() {
     setCreating(true);
     try {
       const created = await createProject(newProjectName.trim(), newProjectDesc.trim());
-      notifySuccess(`Project "${newProjectName}" created successfully!`, 'Project Created');
+      notifySuccess(`${newProjectName} is ready for its first APK`, 'Project created');
       setShowCreateModal(false);
       setNewProjectName('');
       setNewProjectDesc('');
@@ -44,7 +45,7 @@ export default function ProjectListPage() {
         navigate(`/app/projects/${created.id}/dashboard`);
       }
     } catch (err) {
-      notifyError(err.message || 'Failed to create project', 'Creation Error');
+      notifyError(err.message || 'Could not create the project', 'Not created');
     } finally {
       setCreating(false);
     }
@@ -61,126 +62,67 @@ export default function ProjectListPage() {
 
   return (
     <div className="meta-projects-page">
-      {/* Page Header */}
       <div className="meta-page-header">
         <div>
-          <h1 className="meta-page-title">Central Management: Mobile Projects</h1>
+          <h1 className="meta-page-title">Projects</h1>
           <p className="meta-page-sub">
-            Unified inventory of protected mobile applications, threat assessments, and automated test repositories.
+            One project per Android app. Upload its APK and every version is tested on the emulator and can be scanned for security issues.
           </p>
         </div>
         <div className="meta-header-actions">
-          <button
-            onClick={() => refreshProjects()}
-            className="btn btn-secondary"
-            title="Reload projects list"
-          >
-            ↻ Refresh
+          <button onClick={() => refreshProjects()} className="btn btn-secondary" title="Reload projects" aria-label="Reload projects">
+            <RefreshCw size={16} />
           </button>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="btn btn-primary"
-          >
-            ➕ Register New Mobile App
+          <button onClick={() => setShowCreateModal(true)} className="btn btn-primary">
+            <Plus size={16} /> New project
           </button>
         </div>
       </div>
 
-      {/* Onboarding Banner / Quick Overview */}
-      <div className="meta-onboarding-card">
-        <div className="meta-onboarding-icon">🚀</div>
-        <div className="meta-onboarding-text">
-          <div className="meta-onboarding-title">Getting Started with MetaDefender Quality Platform</div>
-          <div className="meta-onboarding-desc">
-            1. Register a mobile project &rarr; 2. Drop in your Android APK binary in the Dropzone &rarr; 3. Run the prototype quality analysis & synthesize AI test suites with Google Gemini 2.5 Flash!
+      {projects.length > 3 && (
+        <div className="meta-filter-bar">
+          <div className="meta-search-input-wrap">
+            <Search size={16} className="meta-search-icon" />
+            <input
+              type="text"
+              placeholder="Search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="meta-input"
+            />
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Search and Filters Bar */}
-      <div className="meta-filter-bar">
-        <div className="meta-search-input-wrap">
-          <span className="meta-search-icon">🔍</span>
-          <input
-            type="text"
-            placeholder="Search projects by name, description, or ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="meta-search-input"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="meta-search-clear"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-        <div className="meta-project-count-badge">
-          Total Apps: <strong>{projects.length}</strong>
-        </div>
-      </div>
-
-      {/* Projects Grid */}
       {loading && projects.length === 0 ? (
         <div className="meta-loading-box">
           <div className="meta-spinner" />
-          <div>Connecting to Central Management catalog...</div>
+          <div>Loading projects</div>
         </div>
       ) : filteredProjects.length === 0 ? (
         <div className="meta-empty-state">
-          <div className="meta-empty-icon">📱</div>
-          <h3>{searchQuery ? 'No matching projects found' : 'No mobile projects registered yet'}</h3>
+          <h3>{searchQuery ? 'Nothing matches' : 'No projects yet'}</h3>
           <p>
             {searchQuery
-              ? `No projects match "${searchQuery}". Try a different keyword.`
-              : 'Register your first Android or iOS mobile application to begin vulnerability audits and autonomous test generation.'}
+              ? `No project matches "${searchQuery}"`
+              : 'Create a project for your Android app, then upload its APK.'}
           </p>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="btn btn-primary"
-            style={{ marginTop: '1rem' }}
-          >
-            ➕ Register New App
-          </button>
+          {!searchQuery && (
+            <button onClick={() => setShowCreateModal(true)} className="btn btn-primary">
+              <Plus size={16} /> New project
+            </button>
+          )}
         </div>
       ) : (
-        <div className="meta-projects-grid">
+        <div className="meta-projects-list">
           {filteredProjects.map((p) => (
-            <div key={p.id} className="meta-project-card">
-              <div className="meta-card-top">
-                <div className="meta-card-icon">📱</div>
-                <div className="meta-card-title-group">
-                  <h3 className="meta-card-title" title={p.name}>{p.name}</h3>
-                  <div className="meta-card-id code-font">ID: {p.id}</div>
-                </div>
-                <span className="pill pill-clean">ACTIVE</span>
-              </div>
-
-              <p className="meta-card-desc">
-                {p.description || 'Enterprise mobile application build configured for automated quality assessment and vulnerability scanning.'}
-              </p>
-
-              <div className="meta-card-meta-row">
-                <div className="meta-card-meta-item">
-                  <span className="meta-meta-label">Platform</span>
-                  <span className="meta-meta-val">Android / APK</span>
-                </div>
-                <div className="meta-card-meta-item">
-                  <span className="meta-meta-label">Audit Engine</span>
-                  <span className="meta-meta-val">Gemini 2.5 + prototype analysis</span>
-                </div>
-              </div>
-
-              <div className="meta-card-actions">
-                <button
-                  onClick={() => handleOpenProject(p)}
-                  className="btn btn-primary btn-sm"
-                  style={{ flex: 1 }}
-                >
-                  ⚡ Open Console
-                </button>
+            <div key={p.id} className="meta-project-row">
+              <button type="button" className="meta-project-main" onClick={() => handleOpenProject(p)}>
+                <span className="meta-project-name">{p.name}</span>
+                {p.description && <span className="meta-project-desc">{p.description}</span>}
+              </button>
+              <code className="meta-mono meta-muted meta-project-id">{p.id}</code>
+              <div className="meta-row-actions">
                 <button
                   onClick={() => {
                     setActiveProject(p);
@@ -188,7 +130,10 @@ export default function ProjectListPage() {
                   }}
                   className="btn btn-secondary btn-sm"
                 >
-                  📦 Drop APK
+                  Upload APK
+                </button>
+                <button onClick={() => handleOpenProject(p)} className="btn btn-secondary btn-sm">
+                  Open
                 </button>
               </div>
             </div>
@@ -196,30 +141,28 @@ export default function ProjectListPage() {
         </div>
       )}
 
-      {/* Create Project Modal Dialog */}
       {showCreateModal && (
         <div className="meta-modal-overlay" onClick={() => !creating && setShowCreateModal(false)}>
           <div className="meta-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="meta-modal-header">
-              <div className="meta-modal-title">
-                <span>📱</span> Register New Mobile Application
-              </div>
+              <div className="meta-modal-title">New project</div>
               <button
                 className="meta-modal-close"
                 onClick={() => !creating && setShowCreateModal(false)}
                 disabled={creating}
+                aria-label="Close"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
 
             <form onSubmit={handleCreateSubmit} className="meta-modal-form">
               <div className="meta-form-group">
-                <label htmlFor="proj-name">Application Name *</label>
+                <label htmlFor="proj-name">App name</label>
                 <input
                   id="proj-name"
                   type="text"
-                  placeholder="e.g. Mobile Banking App, Calculator App"
+                  placeholder="Calculator"
                   value={newProjectName}
                   onChange={(e) => setNewProjectName(e.target.value)}
                   required
@@ -230,11 +173,10 @@ export default function ProjectListPage() {
               </div>
 
               <div className="meta-form-group">
-                <label htmlFor="proj-desc">Description (Optional)</label>
+                <label htmlFor="proj-desc">Description (optional)</label>
                 <textarea
                   id="proj-desc"
                   rows={3}
-                  placeholder="Provide scope, repository link, or security classification details..."
                   value={newProjectDesc}
                   onChange={(e) => setNewProjectDesc(e.target.value)}
                   disabled={creating}
@@ -247,16 +189,12 @@ export default function ProjectListPage() {
                   type="button"
                   onClick={() => setShowCreateModal(false)}
                   disabled={creating}
-                  className="btn btn-outline"
+                  className="btn btn-secondary"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={creating || !newProjectName.trim()}
-                  className="btn btn-primary"
-                >
-                  {creating ? 'Registering...' : 'Register Application →'}
+                <button type="submit" disabled={creating || !newProjectName.trim()} className="btn btn-primary">
+                  {creating ? 'Creating…' : 'Create project'}
                 </button>
               </div>
             </form>

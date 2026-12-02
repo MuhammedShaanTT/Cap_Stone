@@ -8,6 +8,7 @@ import { ProjectProvider } from './context/ProjectContext';
 
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/components.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

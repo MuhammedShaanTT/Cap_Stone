@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { projectService } from '../services/projectService';
 import { useToast } from '../context/ToastContext';
+import { Search, X } from 'lucide-react';
+import { humanize } from '../utils/format';
 import './TestCasesPage.css';
 
 export default function TestCasesPage() {
@@ -50,17 +52,17 @@ export default function TestCasesPage() {
       {/* Header */}
       <div className="meta-page-header">
         <div>
-          <h1 className="meta-page-title">AI Test Suites & Appium Locators</h1>
+          <h1 className="meta-page-title">Test cases</h1>
           <p className="meta-page-sub">
-            Repository of functional and security test cases synthesized by Gemini 2.5 Flash for your uploaded APK builds.
+            Tests written from your app's real screens after each upload, plus any Gemini adds. Each one runs through Appium on the emulator.
           </p>
         </div>
         <div className="meta-header-actions">
-          <Link to={`/app/projects/${projectId}/versions`} className="btn btn-primary">
-            🧠 Synthesize New Suite
+          <Link to={`/app/projects/${projectId}/versions`} className="btn btn-secondary">
+            Upload a new version
           </Link>
           <button onClick={loadTestCases} className="btn btn-secondary">
-            ↻ Refresh
+            Refresh
           </button>
         </div>
       </div>
@@ -68,10 +70,10 @@ export default function TestCasesPage() {
       {/* Filter and Search Bar */}
       <div className="meta-tc-filter-bar">
         <div className="meta-tc-search">
-          <span className="meta-search-icon">🔍</span>
+          <Search size={16} className="meta-search-icon" />
           <input
             type="text"
-            placeholder="Search test cases by name, locator, or description..."
+            placeholder="Search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="meta-input"
@@ -84,7 +86,7 @@ export default function TestCasesPage() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="meta-input"
           >
-            <option value="ALL">All Categories</option>
+            <option value="ALL">All categories</option>
             <option value="SECURITY">Security</option>
             <option value="SMOKE">Smoke</option>
             <option value="FUNCTIONAL">Functional</option>
@@ -96,7 +98,7 @@ export default function TestCasesPage() {
             onChange={(e) => setPriorityFilter(e.target.value)}
             className="meta-input"
           >
-            <option value="ALL">All Priorities</option>
+            <option value="ALL">All priorities</option>
             <option value="CRITICAL">Critical</option>
             <option value="HIGH">High</option>
             <option value="MEDIUM">Medium</option>
@@ -110,16 +112,15 @@ export default function TestCasesPage() {
         {loading ? (
           <div className="meta-loading-box">
             <div className="meta-spinner" />
-            <div>Loading test cases...</div>
+            <div>Loading test cases</div>
           </div>
         ) : filteredCases.length === 0 ? (
           <div className="meta-widget-empty">
-            <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🧪</div>
             <h3>No test cases found</h3>
             <p style={{ marginTop: '4px' }}>
               {testCases.length === 0
-                ? 'Upload an APK in the Dropzone with AI synthesis enabled to automatically populate Appium test cases.'
-                : 'No test cases match your search or filter criteria.'}
+                ? 'Upload an APK and tests are written from its screens automatically.'
+                : 'Nothing matches this search or filter.'}
             </p>
             {testCases.length === 0 && (
               <Link
@@ -127,7 +128,7 @@ export default function TestCasesPage() {
                 className="btn btn-primary btn-sm"
                 style={{ marginTop: '1rem' }}
               >
-                Go to Dropzone &rarr;
+                Upload an APK
               </Link>
             )}
           </div>
@@ -136,12 +137,11 @@ export default function TestCasesPage() {
             <table className="meta-table">
               <thead>
                 <tr>
-                  <th>PRIORITY</th>
-                  <th>CATEGORY</th>
-                  <th>TEST CASE NAME</th>
-                  <th>STEPS</th>
-                  <th>AUTOMATION STATUS</th>
-                  <th>ACTIONS</th>
+                  <th>Priority</th>
+                  <th>Category</th>
+                  <th>Name</th>
+                  <th>Steps</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -149,11 +149,11 @@ export default function TestCasesPage() {
                   <tr key={tc.id || tc.name}>
                     <td>
                       <span className={`pill ${tc.priority === 'CRITICAL' ? 'pill-threat' : tc.priority === 'HIGH' ? 'pill-warning' : 'pill-info'}`}>
-                        {tc.priority || 'HIGH'}
+                        {humanize(tc.priority || 'HIGH')}
                       </span>
                     </td>
                     <td>
-                      <span className="pill pill-info">{tc.category || 'FUNCTIONAL'}</span>
+                      <span className="meta-muted">{humanize(tc.category || 'FUNCTIONAL')}</span>
                     </td>
                     <td>
                       <div className="meta-tc-name-cell">
@@ -164,19 +164,16 @@ export default function TestCasesPage() {
                       </div>
                     </td>
                     <td>
-                      <span className="code-font meta-tc-steps-badge">
+                      <span className="meta-mono meta-muted">
                         {tc.steps?.length || 0} steps
                       </span>
                     </td>
                     <td>
-                      <span className="pill pill-clean">APPIUM READY</span>
-                    </td>
-                    <td>
                       <button
                         onClick={() => setSelectedCase(tc)}
-                        className="btn btn-outline btn-sm"
+                        className="btn btn-secondary btn-sm"
                       >
-                        Inspect Steps
+                        Steps
                       </button>
                     </td>
                   </tr>
@@ -193,21 +190,21 @@ export default function TestCasesPage() {
           <div className="meta-modal-card meta-tc-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="meta-modal-header">
               <div className="meta-modal-title">
-                <span>🧪</span> {selectedCase.name}
+                {selectedCase.name}
               </div>
-              <button className="meta-modal-close" onClick={() => setSelectedCase(null)}>
-                ✕
+              <button className="meta-modal-close" onClick={() => setSelectedCase(null)} aria-label="Close">
+                <X size={16} />
               </button>
             </div>
 
             <div className="meta-drawer-body">
               <div className="meta-drawer-meta-row">
                 <span className={`pill ${selectedCase.priority === 'CRITICAL' ? 'pill-threat' : 'pill-warning'}`}>
-                  {selectedCase.priority}
+                  {humanize(selectedCase.priority)}
                 </span>
-                <span className="pill pill-info">{selectedCase.category}</span>
-                <span className="code-font" style={{ fontSize: '0.75rem', color: 'var(--meta-text-muted)' }}>
-                  ID: {selectedCase.id}
+                <span className="pill pill-info">{humanize(selectedCase.category)}</span>
+                <span className="meta-mono meta-muted">
+                  {selectedCase.id}
                 </span>
               </div>
 
@@ -216,16 +213,16 @@ export default function TestCasesPage() {
               )}
 
               {/* Steps Table */}
-              <h4 style={{ fontSize: '0.85rem', color: 'var(--meta-cyan)', margin: '1rem 0 0.5rem 0' }}>
-                Automated Test Execution Steps ({selectedCase.steps?.length || 0})
+              <h4 className="meta-drawer-heading">
+                Steps ({selectedCase.steps?.length || 0})
               </h4>
               <div className="meta-steps-list">
                 {selectedCase.steps?.map((st, i) => (
                   <div key={i} className="meta-step-card">
-                    <div className="meta-step-num">#{st.order || i + 1}</div>
+                    <div className="meta-step-num">{st.order || i + 1}</div>
                     <div className="meta-step-main">
                       <div className="meta-step-action-row">
-                        <span className="meta-step-action">{st.action}</span>
+                        <span className="meta-step-action">{humanize(st.action)}</span>
                         <code className="code-font meta-step-target">{st.target}</code>
                       </div>
                       <div className="meta-step-desc">{st.description}</div>
@@ -236,7 +233,7 @@ export default function TestCasesPage() {
 
               {selectedCase.expectedResults && selectedCase.expectedResults.length > 0 && (
                 <div className="meta-expected-box">
-                  <strong>Expected Outcome:</strong>
+                  <strong>Expected result</strong>
                   <ul>
                     {selectedCase.expectedResults.map((er, idx) => (
                       <li key={idx}>{er}</li>
@@ -248,7 +245,7 @@ export default function TestCasesPage() {
 
             <div className="meta-modal-footer">
               <button onClick={() => setSelectedCase(null)} className="btn btn-secondary">
-                Close Inspector
+                Close
               </button>
             </div>
           </div>
