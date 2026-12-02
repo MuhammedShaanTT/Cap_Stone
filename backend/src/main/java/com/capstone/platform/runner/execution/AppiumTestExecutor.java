@@ -144,6 +144,7 @@ public class AppiumTestExecutor implements TestExecutor {
         Set<Locator> brokenAndUnhealed = new HashSet<>();
         try {
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(props.getElementTimeoutSeconds()));
+            Locator lastClicked = null;
             for (int i = 0; i < specs.size(); i++) {
                 StepSpec spec = specs.get(i);
                 String passStatus = "PASSED";
@@ -170,7 +171,14 @@ public class AppiumTestExecutor implements TestExecutor {
                     failure = first;
                     // Something may have covered the app while the step waited: Android's "not
                     // responding" dialog or a promo/ad screen. Clear it and try the step once more.
-                    if (closeNotRespondingDialog(driver, runLog) || waitOutTransientScreen(driver, runLog)) {
+                    boolean retry = closeNotRespondingDialog(driver, runLog) || waitOutTransientScreen(driver, runLog);
+                    if (!retry && tapAgainIfItDidNotTakeEffect(driver, spec, lastClicked, first, runLog)) {
+                        retry = true;
+                        String tappedAgain = "The tap on " + lastClicked
+                                + " in the step before didn't take effect, so it was tapped again";
+                        passNote = passNote == null ? tappedAgain : passNote + "; " + tappedAgain;
+                    }
+                    if (retry) {
                         try {
                             runStep(driver, wait, spec);
                             failure = null;
@@ -181,8 +189,10 @@ public class AppiumTestExecutor implements TestExecutor {
                 }
                 if (failure == null) {
                     results.add(stepResult(spec, passStatus, System.currentTimeMillis() - start, passNote));
+                    lastClicked = "CLICK".equals(spec.action()) ? spec.locator() : null;
                     continue;
                 }
+                lastClicked = null;
                 {
                     Throwable e = failure;
                     String errorType = classify(e, driver, request);
@@ -468,6 +478,31 @@ public class AppiumTestExecutor implements TestExecutor {
             return a != null ? a.toString() : null;
         } catch (RuntimeException e) {
             return null;
+        }
+    }
+
+    /**
+     * A busy emulator sometimes drops a tap: the step clicked, but the screen never changed, so
+     * the next step waits in vain for the screen the tap should have opened. When a WAIT for an
+     * element fails right after a click and the clicked element is still on the screen, taps it
+     * once more.
+     *
+     * @return true if it tapped again (the caller then retries the step)
+     */
+    boolean tapAgainIfItDidNotTakeEffect(AndroidDriver driver, StepSpec spec, Locator lastClicked, Throwable failure,
+                                         RunLog runLog) {
+        if (lastClicked == null || !"WAIT".equals(spec.action()) || spec.locator() == null) return false;
+        boolean notFound = failure instanceof TimeoutException || failure instanceof NoSuchElementException
+                || (failure instanceof StepFailure f && ErrorTypes.LOCATOR_NOT_FOUND.equals(f.getErrorType()));
+        if (!notFound) return false;
+        try {
+            List<WebElement> still = driver.findElements(lastClicked.toBy());
+            if (still == null || still.isEmpty() || !still.get(0).isDisplayed()) return false;
+            runLog.info("The tap on " + lastClicked + " didn't take effect (it is still on the screen); tapping it again");
+            still.get(0).click();
+            return true;
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
