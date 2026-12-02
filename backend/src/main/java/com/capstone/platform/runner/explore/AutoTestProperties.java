@@ -21,6 +21,12 @@ public class AutoTestProperties {
     /** At most this many taps while exploring an app (over all screens). */
     private int maxTaps = 15;
 
+    /**
+     * At most this many taps on each screen below the first, so one screen full of toggles doesn't
+     * use up the whole budget before the others are tried.
+     */
+    private int maxTapsPerScreen = 4;
+
     /** How deep to explore: 1 = only the first screen's taps, 2 = also the taps on the screens they open. */
     private int maxDepth = 2;
 
@@ -62,6 +68,8 @@ public class AutoTestProperties {
     public void setPollIntervalMs(long pollIntervalMs) { this.pollIntervalMs = pollIntervalMs; }
     public int getMaxTaps() { return maxTaps; }
     public void setMaxTaps(int maxTaps) { this.maxTaps = maxTaps; }
+    public int getMaxTapsPerScreen() { return maxTapsPerScreen; }
+    public void setMaxTapsPerScreen(int maxTapsPerScreen) { this.maxTapsPerScreen = maxTapsPerScreen; }
     public int getMaxDepth() { return maxDepth; }
     public void setMaxDepth(int maxDepth) { this.maxDepth = maxDepth; }
     public long getLaunchObserveMs() { return launchObserveMs; }

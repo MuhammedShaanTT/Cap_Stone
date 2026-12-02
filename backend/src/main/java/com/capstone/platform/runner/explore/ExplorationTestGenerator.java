@@ -343,12 +343,19 @@ public class ExplorationTestGenerator {
         if (!cases.isArray()) return out;
         for (JsonNode c : cases) {
             if (out.size() >= max) break;
-            List<TestStep> steps = validate(map, c.path("steps"));
-            if (steps.isEmpty()) continue;
+            String name = c.path("name").asText("").trim();
+            List<String> why = new ArrayList<>();
+            List<TestStep> steps = validate(map, c.path("steps"), why);
+            if (steps.isEmpty()) {
+                log.info("Dropped Gemini's test '{}': {}", name, String.join("; ", why));
+                continue;
+            }
+            if (!why.isEmpty()) {
+                log.info("Kept Gemini's test '{}' with changes: {}", name, String.join("; ", why));
+            }
             List<TestStep> all = new ArrayList<>();
             initialWait(map, all);
             all.addAll(steps);
-            String name = c.path("name").asText("").trim();
             out.add(TestCase.builder()
                     .name(name.isEmpty() ? "AI test " + (out.size() + 1) : name)
                     .category(c.path("category").asText("FUNCTIONAL").trim().toUpperCase(Locale.ROOT))
@@ -368,19 +375,37 @@ public class ExplorationTestGenerator {
      * Replays the proposed steps on the screen map. Checks on unknown elements are dropped, text
      * checks keep their value only when it is exactly what the screen showed, and the test is cut
      * at the first step whose effect was never observed (unknown element, unexplored tap, back from
-     * a screen where back was not tried, swipes). Returns the steps kept, or an empty list when
-     * nothing worth running is left.
+     * a screen where back was not tried, swipes). Once something was typed or toggled, the texts
+     * recorded while exploring may no longer be what the app shows (a player's name typed on one
+     * screen shows up in the score on the next), so later text checks only check the element is
+     * there, apart from the exact text typed into a field. Returns the steps kept, or an empty list
+     * when nothing worth running is left.
      */
     List<TestStep> validate(ScreenMap map, JsonNode proposed) {
+        return validate(map, proposed, new ArrayList<>());
+    }
+
+    /** As {@link #validate(ScreenMap, JsonNode)}, adding to {@code why} each step dropped or changed and why. */
+    List<TestStep> validate(ScreenMap map, JsonNode proposed, List<String> why) {
         List<TestStep> out = new ArrayList<>();
-        if (!proposed.isArray()) return out;
+        if (!proposed.isArray()) {
+            why.add("it has no steps");
+            return out;
+        }
         String at = "S1";
         String cameFrom = null;
         boolean backReturns = false;
+        boolean stateChanged = false;
+        java.util.Map<String, String> typed = new java.util.HashMap<>();
         int actions = 0;
+        int n = 0;
         loop:
         for (JsonNode st : proposed) {
-            if (out.size() >= MAX_AI_STEPS) break;
+            n++;
+            if (out.size() >= MAX_AI_STEPS) {
+                why.add("cut after " + MAX_AI_STEPS + " steps");
+                break;
+            }
             String action = st.path("action").asText("").trim().toUpperCase(Locale.ROOT);
             String target = st.path("target").asText("").trim();
             String value = st.hasNonNull("value") ? st.path("value").asText() : null;
@@ -392,50 +417,91 @@ public class ExplorationTestGenerator {
                         if ("WAIT".equals(action) && value != null && value.trim().matches("\\d{1,5}")
                                 && Long.parseLong(value.trim()) <= 10_000) {
                             out.add(step("WAIT", null, value.trim(), desc));
+                        } else {
+                            why.add("step " + n + ": dropped the " + action + " with no element");
                         }
                         continue;
                     }
                     Optional<Element> e = find(screen, target);
-                    if (e.isEmpty()) continue;
-                    String keep = "ASSERT".equals(action) && value != null && e.get().getText() != null
-                            && value.trim().equals(e.get().getText().trim()) && isStatic(e.get().getText())
-                            && !e.get().getLocator().startsWith("text=") ? e.get().getText() : null;
+                    if (e.isEmpty()) {
+                        why.add("step " + n + ": dropped the " + action + " of '" + target + "', which isn't on " + at);
+                        continue;
+                    }
+                    String keep = null;
+                    if ("ASSERT".equals(action) && value != null) {
+                        String typedHere = typed.get(at + "|" + e.get().getLocator());
+                        if (typedHere != null) {
+                            keep = value.equals(typedHere) ? typedHere : null;
+                        } else if (!stateChanged && e.get().getText() != null
+                                && value.trim().equals(e.get().getText().trim()) && isStatic(e.get().getText())
+                                && !e.get().getLocator().startsWith("text=")) {
+                            keep = e.get().getText();
+                        }
+                        if (keep == null) {
+                            why.add("step " + n + ": checks only that '" + target + "' is there, not that it shows '"
+                                    + value + "'");
+                        }
+                    }
                     out.add(step(action, e.get().getLocator(), keep, desc));
                 }
                 case "CLICK" -> {
                     Optional<Element> e = find(screen, target);
-                    if (e.isEmpty()) break loop;
+                    if (e.isEmpty()) {
+                        why.add("cut at step " + n + ": there is no '" + target + "' to tap on " + at);
+                        break loop;
+                    }
                     Transition t = map.transition(at, e.get().getLocator());
-                    if (t == null) break loop;
+                    if (t == null) {
+                        why.add("cut at step " + n + ": the tap on '" + target + "' on " + at + " wasn't tried while exploring");
+                        break loop;
+                    }
                     switch (t.getOutcome()) {
                         case "NAVIGATED" -> {
                             boolean opened = !isReturnTransition(map, t);
                             cameFrom = at;
                             backReturns = opened && t.isBackReturns();
                             at = t.getToScreen();
+                            typed.clear(); // fields typed into stay behind on the old screen
                         }
-                        case "NO_CHANGE" -> { /* same screen */ }
-                        default -> { break loop; }
+                        case "CHANGED", "NO_CHANGE" -> stateChanged = true; // same screen, maybe a toggle
+                        default -> {
+                            why.add("cut at step " + n + ": the tap on '" + target + "' " + outcomeWords(t.getOutcome()));
+                            break loop;
+                        }
                     }
                     out.add(step("CLICK", e.get().getLocator(), null, desc));
                     actions++;
                 }
                 case "TYPE" -> {
                     Optional<Element> e = find(screen, target);
-                    if (e.isEmpty() || !e.get().isEditable() || value == null) break loop;
+                    if (e.isEmpty() || !e.get().isEditable() || value == null) {
+                        why.add("cut at step " + n + ": " + (e.isEmpty() ? "there is no '" + target + "' on " + at
+                                : !e.get().isEditable() ? "'" + target + "' isn't a text field"
+                                : "nothing to type into '" + target + "'"));
+                        break loop;
+                    }
                     String v = value.length() > 100 ? value.substring(0, 100) : value;
                     out.add(step("TYPE", e.get().getLocator(), v, desc));
+                    typed.put(at + "|" + e.get().getLocator(), v);
+                    stateChanged = true;
                     actions++;
                 }
                 case "BACK" -> {
-                    if (cameFrom == null || !backReturns) break loop;
+                    if (cameFrom == null || !backReturns) {
+                        why.add("cut at step " + n + ": going back from " + at + " wasn't seen to return while exploring");
+                        break loop;
+                    }
                     out.add(step("BACK", null, null, desc));
                     at = cameFrom;
                     cameFrom = null;
                     backReturns = false;
                     actions++;
                 }
-                default -> { break loop; }
+                default -> {
+                    why.add("cut at step " + n + ": " + (action.isEmpty() ? "a step without an action"
+                            : action + " isn't something exploring can confirm"));
+                    break loop;
+                }
             }
         }
         // A test should end by checking something.
@@ -443,7 +509,20 @@ public class ExplorationTestGenerator {
             out.remove(out.size() - 1);
         }
         boolean hasCheck = out.stream().anyMatch(ExplorationTestGenerator::isCheck);
+        if (!hasCheck) {
+            why.add("nothing is left that checks the screen");
+        } else if (actions == 0) {
+            why.add("no tap, typing or back is left");
+        }
         return hasCheck && actions > 0 ? out : new ArrayList<>();
+    }
+
+    private static String outcomeWords(String outcome) {
+        return switch (outcome == null ? "" : outcome) {
+            case "LEFT_APP" -> "left the app while exploring";
+            case "TAP_FAILED" -> "failed while exploring";
+            default -> "ended in " + outcome + " while exploring";
+        };
     }
 
     private static boolean isCheck(TestStep s) {
@@ -528,10 +607,12 @@ public class ExplorationTestGenerator {
                 - Every test starts on screen S1 right after a fresh launch.
                 - Only use a locator listed for the screen the app is on at that step, copied exactly.
                 - CLICK only taps listed in observedTaps for that screen; the app is then on the "opens" screen
-                  (NAVIGATED) or the same screen (NO_CHANGE).
+                  (NAVIGATED) or the same screen (CHANGED: something on it changed, like a toggle; NO_CHANGE).
                 - BACK only right after a tap whose backReturns is true.
                 - Actions: CLICK target | TYPE target value (editable elements only) | ASSERT target [value]
                   (value must be the exact text shown, or omit it) | WAIT target | BACK. No SWIPE.
+                - Texts in the map were read before anything was typed or toggled. After a TYPE or a CHANGED
+                  tap, give ASSERT no value, except the exact text you typed on the field you typed it into.
                 - End every test with an ASSERT or WAIT on the screen it ends on.
 
                 Return only JSON: {"testCases":[{"name":"...","category":"FUNCTIONAL|SMOKE|REGRESSION",

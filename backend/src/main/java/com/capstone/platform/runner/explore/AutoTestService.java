@@ -35,6 +35,8 @@ public class AutoTestService {
     public static final String EXPLORING = "EXPLORING";
     public static final String GENERATING = "GENERATING";
     public static final String QUEUED = "QUEUED";
+    /** The generated tests have all run; the message says how many passed. */
+    public static final String COMPLETED = "COMPLETED";
     public static final String FAILED = "FAILED";
     public static final String SKIPPED = "SKIPPED";
     /** States in which the worker still has something to do. */
@@ -104,12 +106,12 @@ public class AutoTestService {
     }
 
     /**
-     * Test cases generated for earlier uploads target an older build; archive them so "Trigger New
-     * Run" picks the ones for the newest build. Hand-written cases are never touched.
+     * Test cases generated earlier (for an older upload, or for this one before "Test again") are
+     * replaced by the new ones: archive them so "Trigger New Run" doesn't run both. Hand-written
+     * cases are never touched.
      */
     long archiveOlderGeneratedTests(AppVersion v) {
         Query older = new Query(Criteria.where("projectId").is(v.getProjectId())
-                .and("appVersionId").ne(v.getId())
                 .and("generatedBy").in(ExplorationTestGenerator.BY_EXPLORER, ExplorationTestGenerator.BY_AI)
                 .and("status").ne("ARCHIVED"));
         return mongo.updateMulti(older, new Update().set("status", "ARCHIVED"), TestCase.class).getModifiedCount();
@@ -119,7 +121,7 @@ public class AutoTestService {
         mongo.updateFirst(byId(versionId), statusUpdate(status, message), AppVersion.class);
     }
 
-    static Update statusUpdate(String status, String message) {
+    public static Update statusUpdate(String status, String message) {
         return new Update().set("autoTestStatus", status)
                 .set("autoTestMessage", message)
                 .set("autoTestUpdatedAt", Instant.now());

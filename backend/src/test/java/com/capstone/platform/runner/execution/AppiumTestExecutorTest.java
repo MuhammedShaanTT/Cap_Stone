@@ -309,6 +309,57 @@ class AppiumTestExecutorTest {
     }
 
     @Test
+    void tapsAgainWhenTheEmulatorDroppedATap() {
+        int[] taps = {0};
+        WebElement start = element("Start");
+        WebElement board = element("Board");
+        doAnswer(inv -> {
+            taps[0]++; // the first tap is dropped, the second one opens the board
+            return null;
+        }).when(start).click();
+        when(driver.findElement(AppiumBy.id("imgstart"))).thenAnswer(inv -> {
+            if (taps[0] >= 2) throw new NoSuchElementException("left the screen");
+            return start;
+        });
+        when(driver.findElements(AppiumBy.id("imgstart"))).thenAnswer(inv -> taps[0] >= 2 ? List.of() : List.of(start));
+        when(driver.findElement(AppiumBy.id("board"))).thenAnswer(inv -> {
+            if (taps[0] < 2) throw new NoSuchElementException("not open yet");
+            return board;
+        });
+        when(driver.queryAppState("com.example.calculator")).thenReturn(ApplicationState.RUNNING_IN_FOREGROUND);
+        RunLog log = new RunLog();
+        TestCase tc = TestCase.builder().id("tc1").name("t").steps(List.of(
+                step(1, "CLICK", "imgstart", null),
+                step(2, "WAIT", "board", null))).build();
+
+        ExecutionResult result = new AppiumTestExecutor(r -> driver, props).execute(
+                new ExecutionRequest(TestRun.builder().id("r1").build(), tc, appVersion, null, log));
+
+        assertEquals("PASSED", result.status(), result.errorMessage());
+        verify(start, times(2)).click();
+        assertTrue(log.toString().contains("didn't take effect"), log.toString());
+        String note = result.stepResults().get(1).getMessage();
+        assertTrue(note != null && note.contains("tapped again"), String.valueOf(note));
+    }
+
+    @Test
+    void aTapThatWorkedIsNeverRepeated() {
+        WebElement start = element("Start");
+        when(driver.findElement(AppiumBy.id("imgstart"))).thenReturn(start);
+        // The tap worked (the button is gone), but the screen it opened lacks what the test waits for.
+        when(driver.findElements(AppiumBy.id("imgstart"))).thenReturn(List.of());
+        when(driver.findElement(AppiumBy.id("board"))).thenThrow(new NoSuchElementException("no board"));
+        when(driver.queryAppState("com.example.calculator")).thenReturn(ApplicationState.RUNNING_IN_FOREGROUND);
+
+        ExecutionResult result = new AppiumTestExecutor(r -> driver, props).execute(request(
+                step(1, "CLICK", "imgstart", null),
+                step(2, "WAIT", "board", null)));
+
+        assertEquals("FAILED", result.status());
+        verify(start, times(1)).click();
+    }
+
+    @Test
     void onlyHelperCrashesAreRetriedWhenStartingASession() {
         assertTrue(AppiumDriverFactory.helperCrashed(new SessionNotCreatedException(
                 "Could not start a new session. Response code 500. Message: The instrumentation process cannot be initialized.")));

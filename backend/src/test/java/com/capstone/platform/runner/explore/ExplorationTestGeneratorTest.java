@@ -172,6 +172,59 @@ class ExplorationTestGeneratorTest {
     }
 
     @Test
+    void afterTypingTextChecksOnlyCheckTheElementIsThere() {
+        // On the real app Gemini typed "Alice" as player 1, started the game and expected the score
+        // label's text from exploring (" Player 1: 0"); the board showed " Alice: 0".
+        String answer = """
+                {"testCases":[
+                  {"name":"Named players","steps":[
+                    {"action":"CLICK","target":"%1$s:id/twoplayer"},
+                    {"action":"ASSERT","target":"%1$s:id/secondPlayer1","value":"Player 2"},
+                    {"action":"TYPE","target":"%1$s:id/firstPlayer1","value":"Alice"},
+                    {"action":"ASSERT","target":"%1$s:id/firstPlayer1","value":"Alice"},
+                    {"action":"ASSERT","target":"%1$s:id/secondPlayer1","value":"Player 2"},
+                    {"action":"CLICK","target":"%1$s:id/imgstart1"},
+                    {"action":"ASSERT","target":"%1$s:id/player1Score","value":" Player 1: 0"}]}
+                ]}""".formatted(FakeApp.PKG);
+        ExplorationTestGenerator gen = new ExplorationTestGenerator(p -> answer, "m", 10_000);
+
+        TestCase named = byName(gen.generate(exploration, version, "Tic Tac Toe", 20), "Named players");
+
+        List<String> steps = named.getSteps().stream()
+                .map(st -> st.getAction() + " " + st.getTarget().substring(st.getTarget().indexOf('/') + 1)
+                        + (st.getValue() != null ? " = " + st.getValue() : ""))
+                .toList();
+        assertEquals(List.of("CLICK twoplayer", "ASSERT secondPlayer1 = Player 2", "TYPE firstPlayer1 = Alice",
+                "ASSERT firstPlayer1 = Alice", "ASSERT secondPlayer1", "CLICK imgstart1", "ASSERT player1Score"), steps);
+    }
+
+    @Test
+    void eachDroppedOrCutStepSaysWhy() throws Exception {
+        ExplorationTestGenerator.ScreenMap map = new ExplorationTestGenerator.ScreenMap(exploration);
+        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        List<String> why = new ArrayList<>();
+
+        List<TestStep> invented = heuristicsOnly().validate(map, json.readTree("""
+                [{"action":"CLICK","target":"id/cell_0_0"},
+                 {"action":"ASSERT","target":"id/game_status_label","value":"X wins"}]"""), why);
+
+        assertTrue(invented.isEmpty());
+        assertEquals(List.of("cut at step 1: there is no 'id/cell_0_0' to tap on S1",
+                "nothing is left that checks the screen"), why);
+
+        why.clear();
+        List<TestStep> guessed = heuristicsOnly().validate(map, json.readTree("""
+                [{"action":"CLICK","target":"%1$s:id/options"},
+                 {"action":"ASSERT","target":"%1$s:id/title","value":"Settings"},
+                 {"action":"SWIPE","value":"UP"}]""".formatted(FakeApp.PKG)), why);
+
+        assertEquals(2, guessed.size());
+        assertEquals(2, why.size(), why.toString());
+        assertTrue(why.get(0).startsWith("step 2: checks only that"), why.get(0));
+        assertEquals("cut at step 3: SWIPE isn't something exploring can confirm", why.get(1));
+    }
+
+    @Test
     void geminiFailuresJustMeanNoExtraTests() {
         ExplorationTestGenerator broken = new ExplorationTestGenerator(p -> "not json", "m", 10_000);
         ExplorationTestGenerator down = new ExplorationTestGenerator(p -> null, "m", 10_000);

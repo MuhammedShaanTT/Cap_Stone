@@ -237,7 +237,8 @@ Uploading a real APK starts automatic testing; nothing else needs to be clicked:
    are marked *Not tested*.
 2. **Explore the app** on the emulator (`runner/explore/AppExplorer`). It installs the APK fresh,
    waits past splash, promo and ad screens, then taps each promising element on the first screen
-   and on the screens those taps open (two levels deep, at most 15 taps, about 2 to 5 minutes).
+   and on the screens those taps open (two levels deep, at most 15 taps and 4 per screen below the
+   first, about 3 minutes).
    It records every screen with its elements, a screenshot and what each tap did. Things that
    would leave the app or spend money (*rate*, *share*, *more games*, *buy*, *remove ads*, ads,
    text fields) are never tapped.
@@ -246,7 +247,8 @@ Uploading a real APK starts automatic testing; nothing else needs to be clicked:
    texts, press back when back returns), and one per in-app link back to a known screen. With
    `GEMINI_API_KEY` set, Gemini gets the same screen map and may add more tests, but every step it
    writes is checked against the map first: unknown elements, guessed texts and steps whose effect
-   was never seen are cut. Generated tests are saved as `APPROVED` with `generatedBy` `EXPLORER`
+   was never seen are cut (the backend log says which step was cut and why). Generated tests are
+   saved as `APPROVED` with `generatedBy` `EXPLORER`
    (or `AI_GEMINI_EXPLORED`); auto-generated tests of older uploads are archived, hand-written
    ones are never touched.
 4. **Run them** as a pipeline run (`triggerType` `UPLOAD`), one test at a time on the emulator.
@@ -255,13 +257,15 @@ The **Automatic testing** column on App Versions shows each step (*Waiting for e
 *Exploring app*, *Writing tests*, then *N/M passed*); **🔍 Screens** shows every screen the explorer
 found with its screenshot, and **▶ Test again** repeats the whole thing. The test runner also waits
 for splash, promo and ad screens to close before each step, presses *Wait* on Android's "isn't
-responding" dialog, and retries a session once when the low-memory killer stops Appium's helper app.
+responding" dialog, taps once more when a busy emulator dropped a tap (the step's note then says
+so), and retries a session once when the low-memory killer stops Appium's helper app.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `AUTOTEST_ENABLED` | `true` | Turn automatic testing off (uploads then only store the APK) |
 | `AUTOTEST_ON_UPLOAD` | `true` | Start automatic testing when an APK is uploaded |
 | `AUTOTEST_MAX_TAPS` | `15` | Taps while exploring, over all screens |
+| `AUTOTEST_MAX_TAPS_PER_SCREEN` | `4` | Taps on each screen below the first (buttons first, toggles last) |
 | `AUTOTEST_MAX_DEPTH` | `2` | `1` = only the first screen's buttons, `2` = also the screens they open |
 | `AUTOTEST_MAX_TEST_CASES` | `10` | Test cases written per upload |
 | `AUTOTEST_LAUNCH_TIMEOUT_SECONDS` | `60` | Wait for the first screen and for promo screens to close |

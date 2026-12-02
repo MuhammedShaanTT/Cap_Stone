@@ -9,6 +9,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -47,6 +48,16 @@ public class GlobalExceptionHandler {
         body.put("fieldErrors", fieldErrors);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    /**
+     * The browser went away before the answer was written (a tab closed while a long request, such
+     * as a quality analysis, was still running). Nothing can be sent, and nothing is wrong on our side.
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public ResponseEntity<Void> handleClientGone(AsyncRequestNotUsableException ex) {
+        log.debug("The client went away before the response was written: {}", ex.getMessage());
+        return null;
     }
 
     @ExceptionHandler(Exception.class)

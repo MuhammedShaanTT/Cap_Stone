@@ -22,8 +22,13 @@ function autoTestPill(v, pipeline) {
       return { cls: 'pill-info', label: '🔍 Exploring app' };
     case 'GENERATING':
       return { cls: 'pill-info', label: '✍️ Writing tests' };
-    case 'QUEUED': {
-      if (!pipeline) return { cls: 'pill-info', label: '▶ Tests queued' };
+    case 'QUEUED':
+    case 'COMPLETED': {
+      if (!pipeline) {
+        return v.autoTestStatus === 'COMPLETED'
+          ? { cls: 'pill-info', label: 'Tests finished' }
+          : { cls: 'pill-info', label: '▶ Tests queued' };
+      }
       const total = pipeline.testRunCount ?? 0;
       const passed = pipeline.testPassCount ?? 0;
       if (pipeline.status === 'SUCCEEDED') return { cls: 'pill-clean', label: `✅ ${passed}/${total} passed` };
@@ -547,10 +552,13 @@ export default function AppVersionsPage() {
                           const pipeline = pipelinesById[v.autoTestPipelineRunId];
                           const pill = autoTestPill(v, pipeline);
                           if (!pill) return <span style={{ color: 'var(--meta-text-dim)' }}>-</span>;
+                          // "...are queued" is out of date once the run has finished.
+                          const staleQueued = v.autoTestStatus === 'QUEUED' && pipeline
+                            && !PIPELINE_ACTIVE.includes(pipeline.status);
                           return (
                             <>
                               <span className={`pill ${pill.cls}`}>{pill.label}</span>
-                              {v.autoTestMessage && <div className="meta-autotest-msg">{v.autoTestMessage}</div>}
+                              {v.autoTestMessage && !staleQueued && <div className="meta-autotest-msg">{v.autoTestMessage}</div>}
                               {v.autoTestPipelineRunId && (
                                 <Link className="meta-autotest-link" to={`/app/projects/${projectId}/test-runs`}>
                                   View test runs →
