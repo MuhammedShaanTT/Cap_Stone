@@ -57,7 +57,9 @@ public class TestRunQueue {
                 .set("errorType", finished.getErrorType())
                 .set("artifactRefs", finished.getArtifactRefs())
                 .set("environment", finished.getEnvironment())
-                .set("stepResults", finished.getStepResults());
+                .set("stepResults", finished.getStepResults())
+                .set("healed", finished.getHealed())
+                .set("healingProposalIds", finished.getHealingProposalIds());
         return mongo.updateFirst(query, update, TestRun.class).getModifiedCount() == 1;
     }
 

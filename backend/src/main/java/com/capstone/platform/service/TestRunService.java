@@ -96,7 +96,10 @@ public class TestRunService {
                 tr.getArtifactRefs(),
                 tr.getExecutedBy(),
                 tr.getEnvironment(),
-                tr.getStepResults()
+                tr.getStepResults(),
+                tr.getHealed(),
+                tr.getHealingProposalIds(),
+                tr.getVerifiesProposalIds()
         );
     }
 }

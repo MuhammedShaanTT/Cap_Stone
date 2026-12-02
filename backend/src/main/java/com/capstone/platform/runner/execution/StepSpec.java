@@ -57,6 +57,11 @@ public record StepSpec(int order, String action, Locator locator, String value, 
         return new StepSpec(step.getOrder(), action, locator, value, step.getDescription());
     }
 
+    /** The same step aimed at a different element (used by self-healing). */
+    public StepSpec withLocator(Locator replacement) {
+        return new StepSpec(order, action, replacement, value, description);
+    }
+
     public long waitMs() {
         return Long.parseLong(value.trim());
     }

@@ -54,6 +54,20 @@ public class TestRun {
     @Builder.Default
     private List<StepResult> stepResults = List.of(); // per-step outcome, filled by the runner
 
+    // --- Self-healing ---
+    private Boolean healed;           // true when at least one step passed only after a locator repair
+
+    @Builder.Default
+    private List<String> healingProposalIds = List.of(); // repairs proposed from this run
+
+    /** Set on a verification run: the proposals whose healed locators this run checks. */
+    @Builder.Default
+    private List<String> verifiesProposalIds = List.of();
+
+    /** Set on a verification run: step targets replaced by healed locators. Healing is off for these runs. */
+    @Builder.Default
+    private List<LocatorOverride> locatorOverrides = List.of();
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -62,8 +76,17 @@ public class TestRun {
         private int order;
         private String action;
         private String target;
-        private String status;        // PASSED, FAILED, SKIPPED
+        private String status;        // PASSED, HEALED, FAILED, SKIPPED
         private Long durationMs;
         private String message;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class LocatorOverride {
+        private int order;            // step order
+        private String target;        // replacement locator, e.g. id=com.app:id/btn_submit
     }
 }

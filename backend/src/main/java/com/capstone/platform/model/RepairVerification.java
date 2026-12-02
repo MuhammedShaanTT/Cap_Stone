@@ -36,7 +36,7 @@ public class RepairVerification {
 
     private String result;            // PASSED, FAILED, PARTIAL, ERROR
 
-    private boolean regressionPassed;
+    private Boolean regressionPassed; // null until a regression suite is run for repairs
     private String notes;
 
     private Instant verifiedAt;

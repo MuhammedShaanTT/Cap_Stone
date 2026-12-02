@@ -26,8 +26,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Core engine for automated defect detection (real MobSF static scan of the uploaded APK), failure analysis,
- * self-healing proposal generation, release risk assessment,
+ * Core engine for automated defect detection (real MobSF static scan of the uploaded APK), the latest
+ * real test results and self-healing proposal for the version (produced by the test runner), release risk assessment,
  * and Gemini 2.5 AI intelligent remediation.
  */
 @Service
@@ -164,93 +164,18 @@ public class QualityAnalysisService {
         if (appInfo.versionCode() != null) appVersion.setVersionCode(appInfo.versionCode());
         appVersionRepository.save(appVersion);
 
-        // 3. Automated Runtime Test Failure & Self-Healing Diagnosis
-        var testCases = testCaseRepository.findByProjectId(projectId);
-        String targetTestCaseId = testCases.isEmpty() ? "tc-sample" : testCases.get(0).getId();
-
-        TestRun failedRun = TestRun.builder()
-                .testCaseId(targetTestCaseId)
-                .appVersionId(versionId)
-                .status("FAILED")
-                .startedAt(Instant.now().minusSeconds(10))
-                .completedAt(Instant.now().minusSeconds(6))
-                .durationMs(4200L)
-                .errorMessage("NoSuchElementException: An element could not be located on the page using the given search parameters: By.id('btn_login_submit')")
-                .errorType("LOCATOR_NOT_FOUND")
-                .executedBy("Appium-UiAutomator2-Automated-Scanner")
-                .environment("Pixel_7_Android_14")
-                .build();
-        failedRun = testRunRepository.save(failedRun);
-
-        // AI Diagnosis via Gemini
-        String hypothesisText = "App redesign in v2 renamed the primary submit button id from 'btn_login_submit' to 'btn_submit_login_v2'.";
-        if (geminiAiService.isAvailable()) {
-            String aiAnalysis = geminiAiService.generateRootCauseAnalysis(
-                    failedRun.getErrorMessage(),
-                    failedRun.getErrorType(),
-                    failedRun.getEnvironment()
-            );
-            if (aiAnalysis != null && !aiAnalysis.isBlank()) {
-                hypothesisText = "✨ [Gemini AI Analysis] " + aiAnalysis;
-            }
-        }
-
-        FailureAnalysis analysis = FailureAnalysis.builder()
-                .testRunId(failedRun.getId())
-                .category("LOCATOR_CHANGE")
-                .modelId("gemini-2.5-flash")
-                .promptVersion("v2.5-mobile-healer")
-                .latencyMs(1240L)
-                .tokenUsage(640)
-                .evidenceRefs(List.of("screen-dump-login.xml", "screenshot-error-42.png"))
-                .hypotheses(List.of(
-                        FailureAnalysis.Hypothesis.builder()
-                                .description(hypothesisText)
-                                .confidence(0.95)
-                                .evidence("screen-dump-login.xml")
-                                .suggestedAction("Update test step target to By.id('btn_submit_login_v2')")
-                                .build(),
-                        FailureAnalysis.Hypothesis.builder()
-                                .description("Network request delayed rendering of login button.")
-                                .confidence(0.05)
-                                .evidence("logcat.log")
-                                .suggestedAction("Add explicit wait before interaction")
-                                .build()
-                ))
-                .createdAt(Instant.now())
-                .build();
-        analysis = failureAnalysisRepository.save(analysis);
-
-        // AI Healing Proposal
-        HealingProposal proposal = HealingProposal.builder()
-                .analysisId(analysis.getId())
-                .testCaseId(targetTestCaseId)
-                .oldLocator("By.id('btn_login_submit')")
-                .confidence(0.95)
-                .status("APPROVED")
-                .patchRef("patch-tc-01-locator-repair.diff")
-                .candidates(List.of(
-                        HealingProposal.RepairCandidate.builder()
-                                .strategy("RESOURCE_ID")
-                                .newLocator("By.id('btn_submit_login_v2')")
-                                .confidence(0.95)
-                                .rationale("Matches renamed button resource ID with 95% semantic match")
-                                .build(),
-                        HealingProposal.RepairCandidate.builder()
-                                .strategy("XPATH")
-                                .newLocator("By.xpath(\"//android.widget.Button[@text='Sign In']\")")
-                                .confidence(0.88)
-                                .rationale("Fallback to visible text locator on button")
-                                .build()
-                ))
-                .createdAt(Instant.now())
-                .build();
-        proposal = healingProposalRepository.save(proposal);
+        // 3. Test results and self-healing for this version, from real runs by the test runner
+        TestOutcome tests = latestTestOutcome(versionId);
+        HealingProposal proposal = healingProposalRepository.findByAppVersionIdOrderByCreatedAtDesc(versionId)
+                .stream().findFirst().orElse(null);
+        FailureAnalysis analysis = proposal != null && proposal.getAnalysisId() != null
+                ? failureAnalysisRepository.findById(proposal.getAnalysisId()).orElse(null)
+                : null;
 
         // 4. Release Risk Assessment, computed from the real scan counts
         double criticalValue = criticalCount > 0 ? 1.0 : 0.0;
         double highValue = Math.min(1.0, highCount / 3.0);
-        double testFailureValue = 0.7; // simulated failure above; repair approved, verification queued
+        double testFailureValue = tests.total() == 0 ? 0.0 : (double) tests.failing() / tests.total();
         double riskScore = Math.round((0.40 * criticalValue + 0.30 * highValue + 0.30 * testFailureValue) * 100) / 100.0;
         String riskLevel = riskScore >= 0.5 ? "HIGH" : riskScore >= 0.3 ? "MEDIUM" : "LOW";
         String recommendation = (criticalCount > 0 || "HIGH".equals(riskLevel)) ? "HOLD" : "RELEASE";
@@ -259,7 +184,7 @@ public class QualityAnalysisService {
                 .riskScore(riskScore)
                 .riskLevel(riskLevel)
                 .recommendation(recommendation)
-                .policyVersion("v1.1-mobsf-static")
+                .policyVersion("v1.2-mobsf-static-test-runs")
                 .factors(List.of(
                         ReleaseAssessment.RiskFactor.builder()
                                 .name("CRITICAL_VULNERABILITY")
@@ -277,7 +202,10 @@ public class QualityAnalysisService {
                                 .name("UNRESOLVED_TEST_FAILURE")
                                 .weight(0.30)
                                 .value(testFailureValue)
-                                .description("1 Automated functional test failed (Repair approved, verification queued).")
+                                .description(tests.total() == 0
+                                        ? "No test runs have finished for this version yet."
+                                        : tests.failing() + " of " + tests.total()
+                                        + " test case(s) failing on their latest run.")
                                 .build()
                 ))
                 .createdAt(Instant.now())
@@ -298,30 +226,33 @@ public class QualityAnalysisService {
                         f.getCweId(), f.getLocation(), f.getDescription(), f.getRemediation()))
                 .toList();
 
-        QualityAnalysisResponse.FailureSummary failureSummary = new QualityAnalysisResponse.FailureSummary(
-                analysis.getId(),
-                analysis.getTestRunId(),
-                analysis.getCategory(),
-                analysis.getHypotheses().get(0).getDescription(),
-                analysis.getModelId(),
-                analysis.getHypotheses().get(0).getConfidence()
-        );
+        QualityAnalysisResponse.FailureSummary failureSummary = analysis == null || analysis.getHypotheses().isEmpty()
+                ? null
+                : new QualityAnalysisResponse.FailureSummary(
+                        analysis.getId(),
+                        analysis.getTestRunId(),
+                        analysis.getCategory(),
+                        analysis.getHypotheses().get(0).getDescription(),
+                        analysis.getModelId(),
+                        analysis.getHypotheses().get(0).getConfidence());
 
-        QualityAnalysisResponse.HealingSummary healingSummary = new QualityAnalysisResponse.HealingSummary(
-                proposal.getId(),
-                proposal.getOldLocator(),
-                proposal.getCandidates().get(0).getNewLocator(),
-                proposal.getConfidence(),
-                proposal.getStatus(),
-                "- By.id(\"btn_login_submit\")\n+ By.id(\"btn_submit_login_v2\")"
-        );
+        QualityAnalysisResponse.HealingSummary healingSummary = proposal == null
+                ? null
+                : new QualityAnalysisResponse.HealingSummary(
+                        proposal.getId(),
+                        proposal.getOldLocator(),
+                        proposal.getHealedLocator() != null ? proposal.getHealedLocator()
+                                : proposal.getCandidates().isEmpty() ? null : proposal.getCandidates().get(0).getNewLocator(),
+                        proposal.getConfidence(),
+                        proposal.getStatus(),
+                        proposal.getPatchDiff());
 
         return new QualityAnalysisResponse(
                 projectId,
                 versionId,
                 scan.getId(),
-                analysis.getId(),
-                proposal.getId(),
+                analysis != null ? analysis.getId() : null,
+                proposal != null ? proposal.getId() : null,
                 assessment.getRiskScore(),
                 assessment.getRiskLevel(),
                 assessment.getRecommendation(),
@@ -331,6 +262,22 @@ public class QualityAnalysisService {
                 aiSummary,
                 aiPowered
         );
+    }
+
+    record TestOutcome(int total, int failing) {}
+
+    /** Latest finished run per test case for this version; FAILED and ERROR count as failing. */
+    private TestOutcome latestTestOutcome(String versionId) {
+        java.util.Map<String, TestRun> latest = new java.util.HashMap<>();
+        for (TestRun r : testRunRepository.findByAppVersionId(versionId)) {
+            if (r.getCompletedAt() == null || !List.of("PASSED", "FAILED", "ERROR").contains(r.getStatus())
+                    || (r.getVerifiesProposalIds() != null && !r.getVerifiesProposalIds().isEmpty())) {
+                continue;
+            }
+            latest.merge(r.getTestCaseId(), r, (a, b) -> a.getCompletedAt().isAfter(b.getCompletedAt()) ? a : b);
+        }
+        int failing = (int) latest.values().stream().filter(r -> !"PASSED".equals(r.getStatus())).count();
+        return new TestOutcome(latest.size(), failing);
     }
 
     /** Uses the requested version, otherwise the most recent version of the project that has an APK. */

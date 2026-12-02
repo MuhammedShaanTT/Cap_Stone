@@ -169,3 +169,115 @@
   align-items: center;
   gap: 0.75rem;
 }
+
+/* Real proposals: candidates, confidence, audit trail */
+.meta-proposal-meta {
+  font-size: 0.7rem;
+  color: var(--meta-text-dim);
+  margin-top: 2px;
+}
+
+.meta-proposals-summary {
+  font-size: 0.8rem;
+  color: var(--meta-text-muted);
+}
+
+.meta-proposal-hypo-box div {
+  margin-top: 0.35rem;
+}
+
+.meta-candidates-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  color: var(--meta-text-secondary);
+}
+
+.meta-candidates-table th {
+  text-align: left;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--meta-text-dim);
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--meta-border);
+}
+
+.meta-candidates-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--meta-border);
+  vertical-align: top;
+}
+
+.meta-candidates-table tr.is-chosen td {
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.meta-candidate-element {
+  font-size: 0.7rem;
+  color: var(--meta-text-dim);
+  margin-top: 2px;
+}
+
+.meta-candidate-why {
+  max-width: 340px;
+}
+
+.meta-confidence {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 110px;
+}
+
+.meta-confidence-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--meta-bg-surface);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.meta-confidence-bar span {
+  display: block;
+  height: 100%;
+  background: var(--meta-cyan);
+}
+
+.meta-trial {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+}
+
+.meta-trial-passed { color: var(--verdict-clean); }
+.meta-trial-failed { color: var(--verdict-threat, #ef4444); }
+.meta-trial-not_tried { color: var(--meta-text-dim); }
+
+.meta-audit {
+  font-size: 0.78rem;
+  color: var(--meta-text-secondary);
+}
+
+.meta-audit summary {
+  cursor: pointer;
+  color: var(--meta-text-muted);
+}
+
+.meta-audit ol {
+  margin: 0.5rem 0 0 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.meta-audit-when {
+  color: var(--meta-text-dim);
+}
+
+@media (max-width: 768px) {
+  .meta-candidates-table th:nth-child(5),
+  .meta-candidates-table td:nth-child(5) {
+    display: none;
+  }
+}
