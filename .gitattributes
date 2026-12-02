@@ -1,0 +1,5 @@
+# cmd can misparse batch files that have LF-only line endings, so check them out with CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Shell scripts must keep LF, or bash fails on Windows checkouts made with core.autocrlf=true.
+*.sh text eol=lf
