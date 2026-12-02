@@ -4,8 +4,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A scripted Android app for explorer tests, shaped like the Tic Tac Toe APK it was tried on: a
@@ -35,7 +37,22 @@ class FakeApp implements ExploreSession {
     long promoUntil;
     long promoMillis = 6000;
     int relaunches;
+    int backPresses;
     boolean closed;
+
+    /** Two Player as in the real app: toggles that swap one image for another, remembered like settings. */
+    boolean realTwoPlayer;
+    boolean circleFirst;
+    boolean altPieces;
+    boolean swapped;
+    final Map<String, Runnable> effects = new HashMap<>();
+
+    /** A full-screen ad from an ad SDK: it opens after these "screen|locator" taps and closes on back. */
+    static final String AD_ACTIVITY = "com.mopub.mobileads.MoPubActivity";
+    final Set<String> adAfter = new HashSet<>();
+    /** The ad pops up just as the next tap happens, so that tap misses. */
+    boolean adBeforeNextTap;
+    boolean adShowing;
 
     FakeApp(FakeTicker ticker) {
         this.ticker = ticker;
@@ -80,6 +97,42 @@ class FakeApp implements ExploreSession {
         taps.put("board|" + id("newgame"), "board");
     }
 
+    /** The real Two Player screen's toggles; tapping one swaps it for its "selected" twin. */
+    FakeApp useRealTwoPlayer() {
+        realTwoPlayer = true;
+        for (String toggle : List.of("firstMoveCircle1", "firstMoveCross1", "swap1", "piecesalt1", "piecesdef1")) {
+            taps.put("twoPlayer|" + id(toggle), "twoPlayer");
+        }
+        effects.put("twoPlayer|" + id("firstMoveCircle1"), () -> circleFirst = true);
+        effects.put("twoPlayer|" + id("firstMoveCross1"), () -> circleFirst = false);
+        effects.put("twoPlayer|" + id("swap1"), () -> swapped = !swapped);
+        effects.put("twoPlayer|" + id("piecesalt1"), () -> altPieces = true);
+        effects.put("twoPlayer|" + id("piecesdef1"), () -> altPieces = false);
+        return this;
+    }
+
+    List<Node> nodes(String screen) {
+        if (realTwoPlayer && "twoPlayer".equals(screen)) {
+            return List.of(
+                    new Node("android.widget.EditText", "firstPlayer1", swapped ? "Player 2" : "Player 1", true),
+                    new Node("android.widget.EditText", "secondPlayer1", swapped ? "Player 1" : "Player 2", true),
+                    new Node("android.widget.ImageView", circleFirst ? "firstMoveCross1" : "firstMoveCircle1", null, true),
+                    new Node("android.widget.ImageView", circleFirst ? "firstMoveCircleSelected1" : "firstMoveCrossSelected1", null, false),
+                    new Node("android.widget.ImageView", "swap1", null, true),
+                    new Node("android.widget.ImageView", altPieces ? "piecesdef1" : "piecesalt1", null, true),
+                    new Node("android.widget.ImageView", altPieces ? "piecealtsel1" : "piecedefsel1", null, false),
+                    new Node("android.widget.ImageButton", "imgback1", null, true),
+                    new Node("android.widget.ImageButton", "imgstart1", null, true));
+        }
+        return screens.get(screen).nodes();
+    }
+
+    /** The node a locator (a full resource id) points at on the current screen, if any. */
+    Node node(String locator) {
+        if (promoShowing() || adShowing) return null;
+        return nodes(current).stream().filter(n -> n.id() != null && id(n.id()).equals(locator)).findFirst().orElse(null);
+    }
+
     private boolean promoShowing() {
         return ticker.nowMillis() < promoUntil;
     }
@@ -89,7 +142,10 @@ class FakeApp implements ExploreSession {
         if (promoShowing()) {
             return xml(List.of(new Node("android.widget.ImageView", null, null, false)));
         }
-        return xml(screens.get(current).nodes());
+        if (adShowing) {
+            return xml(List.of(new Node("android.widget.ImageView", null, null, true)));
+        }
+        return xml(nodes(current));
     }
 
     static String xml(List<Node> nodes) {
@@ -122,16 +178,26 @@ class FakeApp implements ExploreSession {
 
     @Override
     public String currentActivity() {
-        return promoShowing() ? ".PromoScreen" : screens.get(current).activity();
+        if (promoShowing()) return ".PromoScreen";
+        return adShowing ? AD_ACTIVITY : screens.get(current).activity();
     }
 
     @Override
     public void tap(String target) {
         tapped.add(current + "|" + target);
-        String next = taps.get(current + "|" + target);
-        if (next == null) {
+        if (adBeforeNextTap) {
+            adBeforeNextTap = false;
+            adShowing = true;
+        }
+        String key = current + "|" + target;
+        String next = taps.get(key);
+        if (next == null || node(target) == null) {
             throw new IllegalStateException("no element matches " + target + " on " + current);
         }
+        Runnable effect = effects.get(key);
+        if (effect != null) effect.run();
+        if (adAfter.contains(key)) adShowing = true;
+        if ("twoPlayer".equals(next) && !"twoPlayer".equals(current)) swapped = false; // names reset on entry
         if (next.equals(history.peek())) {
             history.pop(); // like finish(): back to the previous screen
         } else if (!next.equals(current)) {
@@ -142,12 +208,18 @@ class FakeApp implements ExploreSession {
 
     @Override
     public void back() {
+        backPresses++;
+        if (adShowing) {
+            adShowing = false; // back closes the ad
+            return;
+        }
         current = history.isEmpty() ? "launcher" : history.pop();
     }
 
     @Override
     public void relaunch(String packageName) {
         relaunches++;
+        adShowing = false;
         history.clear();
         current = "welcome";
         promoUntil = ticker.nowMillis() + promoMillis;

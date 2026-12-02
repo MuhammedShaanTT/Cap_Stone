@@ -52,6 +52,10 @@ public class AppExplorer {
     private static final List<String> AD_ID_WORDS = List.of("adview", "ad_view", "admob", "adcontainer",
             "ad_container", "banner", "native_ad", "nativead");
     static final String ANR_WAIT_BUTTON = TransientScreens.ANR_WAIT_BUTTON;
+    /** A full-screen ad still open after this long gets a back press. */
+    private static final long AD_BACK_AFTER_MS = 10_000;
+    /** Splash, promo and ad screens seen this soon after a launch count as part of starting the app. */
+    private static final long STARTUP_WINDOW_MS = 45_000;
 
     /** Opens an app session with the uploaded APK freshly installed and launched. */
     @FunctionalInterface
@@ -217,21 +221,32 @@ public class AppExplorer {
                         break outer;
                     }
                     if (!tapped.add(screen.getKey() + "|" + c.locator())) continue;
-                    current = navigateTo(screen, current);
+                    current = navigateTo(screen, current, c.locator());
                     if (current == null) {
                         runLog.info("Could not get back to " + screen.getKey() + ", skipping the rest of it");
                         continue outer;
                     }
-                    current = tapAndRecord(screen, snap, c, queue);
+                    if (absent(c.locator(), current.hierarchy())) {
+                        // A toggle tapped earlier can swap one control for another.
+                        runLog.info("  " + c.locator() + " is no longer on " + screen.getKey() + ", skipping it");
+                        continue;
+                    }
+                    current = tapAndRecord(screen, snap, current, c, queue);
                 }
             }
         }
 
-        private Snapshot tapAndRecord(Screen screen, Snapshot snap, Candidate c, Deque<String> queue) {
+        /**
+         * Taps {@code c} on {@code screen} and records what happened.
+         *
+         * @param snap   the screen as first recorded
+         * @param before the screen right before this tap (a toggle tapped earlier may have changed it)
+         */
+        private Snapshot tapAndRecord(Screen screen, Snapshot snap, Snapshot before, Candidate c, Deque<String> queue) {
             taps++;
             runLog.info("On " + screen.getKey() + " tap " + c.locator() + " ('" + c.label() + "')");
             try {
-                session.tap(c.locator());
+                tap(c.locator());
             } catch (RuntimeException e) {
                 runLog.info("  tap failed: " + describe(e));
                 exp.getTransitions().add(transition(screen.getKey(), c, null, "TAP_FAILED"));
@@ -243,17 +258,23 @@ public class AppExplorer {
                 exp.getTransitions().add(transition(screen.getKey(), c, null, "LEFT_APP"));
                 return after;
             }
-            if (same(after, snap)) {
-                runLog.info("  screen did not change");
+            if (matches(after, before)) {
+                runLog.info(same(after, before) ? "  screen did not change" : "  same screen, something on it changed");
                 exp.getTransitions().add(transition(screen.getKey(), c, null, "NO_CHANGE"));
                 return after;
             }
             Transition t = transition(screen.getKey(), c, null, "NAVIGATED");
+            // Only elements that tell the two screens apart however the toggles are set: new ones
+            // were on neither version of the starting screen, old ones were on both.
             for (Element el : elements(after.hierarchy())) {
-                if (absent(el.getLocator(), snap.hierarchy())) t.getToOnlyLocators().add(el.getLocator());
+                if (absent(el.getLocator(), before.hierarchy()) && absent(el.getLocator(), snap.hierarchy())) {
+                    t.getToOnlyLocators().add(el.getLocator());
+                }
             }
             for (Element el : screen.getElements()) {
-                if (absent(el.getLocator(), after.hierarchy())) t.getFromOnlyLocators().add(el.getLocator());
+                if (!absent(el.getLocator(), before.hierarchy()) && absent(el.getLocator(), after.hierarchy())) {
+                    t.getFromOnlyLocators().add(el.getLocator());
+                }
             }
             Screen known = find(after);
             if (known != null) {
@@ -266,7 +287,7 @@ public class AppExplorer {
             t.setToScreen(dest.getKey());
             session.back();
             Snapshot back = settle(false);
-            t.setBackReturns(same(back, snap));
+            t.setBackReturns(matches(back, before) || matches(back, snap));
             exp.getTransitions().add(t);
             runLog.info("  opened " + dest.getKey() + " ('" + dest.getTitle() + "')"
                     + (t.isBackReturns() ? "; back returns to " + screen.getKey() : "; back goes elsewhere"));
@@ -276,42 +297,68 @@ public class AppExplorer {
             return back;
         }
 
-        /** Gets to {@code target} by going back to the first screen and replaying its path. Null if it can't. */
-        private Snapshot navigateTo(Screen target, Snapshot current) {
+        /**
+         * Gets to {@code target} by going back to the first screen and replaying its path. Null if
+         * it can't.
+         *
+         * @param next the element that will be tapped there
+         */
+        private Snapshot navigateTo(Screen target, Snapshot current, String next) {
             Snapshot targetSnap = seen.get(target.getKey());
-            if (current != null && same(current, targetSnap)) return current;
-            Snapshot cur = toFirstScreen(current);
+            if (current != null && isAt(current, targetSnap, next)) return current;
+            List<String> path = target.getPath();
+            Snapshot cur = toFirstScreen(current, path.isEmpty() ? next : path.get(0));
             if (cur == null) return null;
             String at = "S1";
-            for (String locator : target.getPath()) {
+            for (int i = 0; i < path.size(); i++) {
+                String locator = path.get(i);
                 Transition t = navigated(at, locator);
                 if (t == null) return null;
                 try {
-                    session.tap(locator);
+                    tap(locator);
                 } catch (RuntimeException e) {
                     runLog.info("  could not tap " + locator + " on the way to " + target.getKey() + ": " + describe(e));
                     return null;
                 }
                 cur = settle(false);
-                if (!same(cur, seen.get(t.getToScreen()))) return null;
+                if (!isAt(cur, seen.get(t.getToScreen()), i + 1 < path.size() ? path.get(i + 1) : next)) return null;
                 at = t.getToScreen();
             }
             return cur;
         }
 
-        private Snapshot toFirstScreen(Snapshot current) {
+        private Snapshot toFirstScreen(Snapshot current, String next) {
             Snapshot home = seen.get("S1");
             Snapshot cur = current != null ? current : snapshot();
-            for (int i = 0; i < 3 && !same(cur, home) && !leftApp(cur); i++) {
+            for (int i = 0; i < 3 && !isAt(cur, home, next) && !leftApp(cur); i++) {
                 session.back();
                 cur = settle(false);
             }
-            if (same(cur, home)) return cur;
+            if (isAt(cur, home, next)) return cur;
             runLog.info("  restarting the app to get back to the first screen");
             session.relaunch(pkg);
             lastLaunchAt = ticker.nowMillis();
             cur = settle(true);
-            return same(cur, home) ? cur : null;
+            return isAt(cur, home, next) ? cur : null;
+        }
+
+        /**
+         * Taps an element. If that fails because a promo or ad screen (or Android's "isn't
+         * responding" dialog) came up in the meantime, waits for it to go and tries once more.
+         */
+        private void tap(String locator) {
+            try {
+                session.tap(locator);
+            } catch (RuntimeException e) {
+                Snapshot now = snapshot();
+                boolean covered = transientActivity(now.activity()) != null
+                        || (now.source() != null && now.source().contains(ANR_WAIT_BUTTON));
+                if (!covered) throw e;
+                runLog.info("  " + (transientActivity(now.activity()) != null ? transientActivity(now.activity())
+                        : "a system dialog") + " covered the screen; waiting, then tapping again");
+                settle(false);
+                session.tap(locator);
+            }
         }
 
         private Transition navigated(String from, String locator) {
@@ -339,6 +386,8 @@ public class AppExplorer {
             long prevAt = ticker.nowMillis();
             long stableSince = -1;
             boolean sawTransient = false;
+            long transientSince = -1;
+            boolean pressedBack = false;
             int sameControls = 0;
             while (ticker.nowMillis() - start < (sawTransient ? Math.max(limit, transientLimit) : limit)) {
                 ticker.sleep(props.getSettlePollMs());
@@ -364,6 +413,17 @@ public class AppExplorer {
                     }
                     sawTransient = true;
                     noteTransient(cur);
+                    if (transientSince < 0) transientSince = curAt;
+                    if (!pressedBack && TransientScreens.isAd(cur.activity()) && curAt - transientSince >= AD_BACK_AFTER_MS) {
+                        // Full-screen ads rarely close by themselves; back closes most once allowed.
+                        runLog.info("  " + transientActivity(cur.activity()) + " is still open; pressing back");
+                        pressedBack = true;
+                        try {
+                            session.back();
+                        } catch (RuntimeException ignored) {
+                            // keep waiting
+                        }
+                    }
                     sameControls = 0;
                     stableSince = -1;
                     prev = cur;
@@ -401,8 +461,9 @@ public class AppExplorer {
             if (name != null && !exp.getTransientScreens().contains(name)) {
                 exp.getTransientScreens().add(name);
             }
+            // Only what shows up shortly after a launch is part of starting the app; an ad later on is not.
             long since = ticker.nowMillis() - lastLaunchAt;
-            if (since <= 120_000 && (exp.getLastTransientMillis() == null || since > exp.getLastTransientMillis())) {
+            if (since <= STARTUP_WINDOW_MS && (exp.getLastTransientMillis() == null || since > exp.getLastTransientMillis())) {
                 exp.setLastTransientMillis(since);
             }
         }
@@ -448,6 +509,9 @@ public class AppExplorer {
         private Screen find(Snapshot snap) {
             for (Map.Entry<String, Snapshot> e : seen.entrySet()) {
                 if (same(e.getValue(), snap)) return screen(e.getKey());
+            }
+            for (Map.Entry<String, Snapshot> e : seen.entrySet()) {
+                if (sameScreenNewState(e.getValue(), snap)) return screen(e.getKey());
             }
             return null;
         }
@@ -720,6 +784,54 @@ public class AppExplorer {
 
     private static boolean same(Snapshot a, Snapshot b) {
         return a != null && b != null && a.screenSignature().equals(b.screenSignature());
+    }
+
+    /** The same screen, possibly with a toggle flipped or a text changed since it was recorded. */
+    static boolean matches(Snapshot a, Snapshot b) {
+        return same(a, b) || sameScreenNewState(a, b);
+    }
+
+    /**
+     * Same activity and only a few controls differ: at most four changed, and more in common than
+     * changed. That is a toggle swapping one image for another, two names swapped or a box ticked,
+     * not a different screen.
+     */
+    static boolean sameScreenNewState(Snapshot a, Snapshot b) {
+        if (!sameActivity(a, b)) return false;
+        Set<String> x = parts(a);
+        Set<String> y = parts(b);
+        int common = common(x, y);
+        int changed = x.size() + y.size() - 2 * common;
+        return common >= 3 && changed <= 4 && common >= changed;
+    }
+
+    /**
+     * Whether {@code cur} is the recorded screen {@code target} for the purpose of tapping
+     * {@code next} on it: the same screen in any state, or (after several toggles were flipped) the
+     * same activity with controls in common that still shows {@code next}.
+     */
+    static boolean isAt(Snapshot cur, Snapshot target, String next) {
+        if (matches(cur, target)) return true;
+        if (next == null || !sameActivity(cur, target) || absent(next, cur.hierarchy())) return false;
+        return common(parts(cur), parts(target)) >= 2;
+    }
+
+    private static boolean sameActivity(Snapshot a, Snapshot b) {
+        return a != null && b != null && a.activity() != null && a.activity().equals(b.activity());
+    }
+
+    private static Set<String> parts(Snapshot s) {
+        Set<String> out = new HashSet<>(List.of(s.screenSignature().split("\n")));
+        out.remove("");
+        return out;
+    }
+
+    private static int common(Set<String> x, Set<String> y) {
+        int n = 0;
+        for (String part : x) {
+            if (y.contains(part)) n++;
+        }
+        return n;
     }
 
     // ---- helpers ---------------------------------------------------------------------------

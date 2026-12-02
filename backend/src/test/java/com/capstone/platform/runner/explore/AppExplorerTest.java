@@ -4,6 +4,8 @@ import com.capstone.platform.model.AppExploration;
 import com.capstone.platform.model.AppExploration.Screen;
 import com.capstone.platform.model.AppExploration.Transition;
 import com.capstone.platform.model.AppVersion;
+import com.capstone.platform.model.TestCase;
+import com.capstone.platform.model.TestCase.TestStep;
 import com.capstone.platform.repository.AppExplorationRepository;
 import com.capstone.platform.runner.execution.ErrorTypes;
 import com.capstone.platform.runner.execution.StepFailure;
@@ -169,6 +171,122 @@ class AppExplorerTest {
         assertEquals("COMPLETED", exp.getStatus(), "screens seen before the failure are still usable");
         assertTrue(exp.getErrorMessage().startsWith("Stopped early: NoSuchSessionException"), exp.getErrorMessage());
         assertEquals(3, exp.getScreens().size());
+    }
+
+    @Test
+    void togglesAreStateChangesAndDoNotHideTheRestOfTheScreen() {
+        // The real Two Player screen: first-move and pieces toggles swap one image for another and
+        // are remembered, so by the time the explorer comes back for "start" the screen looks different.
+        FakeApp app = new FakeApp(ticker).useRealTwoPlayer();
+
+        AppExploration exp = explore(app);
+
+        assertEquals("COMPLETED", exp.getStatus(), exp.getErrorMessage());
+        assertEquals(List.of("Welcome", "One Player", "Two Player", "Options", "Tic Tac Toe Board"),
+                exp.getScreens().stream().map(Screen::getTitle).toList(), "toggled states are not new screens");
+        assertEquals("NO_CHANGE", find(exp, "S3", id("firstMoveCircle1")).getOutcome());
+        assertEquals("NO_CHANGE", find(exp, "S3", id("swap1")).getOutcome());
+        assertEquals("NO_CHANGE", find(exp, "S3", id("piecesalt1")).getOutcome());
+        assertEquals("S1", find(exp, "S3", id("imgback1")).getToScreen());
+        assertEquals("S5", find(exp, "S3", id("imgstart1")).getToScreen(),
+                "start is still tapped although two toggles are remembered by then");
+        assertTrue(app.circleFirst && app.altPieces);
+    }
+
+    @Test
+    void testsWrittenFromTheRealTwoPlayerScreenPassOnAFreshInstall() {
+        AppExploration exp = explore(new FakeApp(ticker).useRealTwoPlayer());
+
+        List<TestCase> tests = new ExplorationTestGenerator(null, null, 15_000)
+                .generate(exp, version, "Tic Tac Toe", 10);
+
+        assertTrue(tests.size() >= 6, tests.stream().map(TestCase::getName).toList().toString());
+        for (TestCase tc : tests) {
+            runOnFreshInstall(tc, new FakeApp(new FakeApp.FakeTicker()).useRealTwoPlayer());
+        }
+        TestCase two = tests.stream().filter(t -> t.getName().startsWith("Open Two Player")).findFirst().orElseThrow();
+        assertEquals(List.of("WAIT " + id("twoplayer"), "CLICK " + id("twoplayer"), "WAIT " + id("firstMoveCrossSelected1"),
+                        "ASSERT " + id("firstPlayer1") + " = Player 1", "ASSERT " + id("secondPlayer1") + " = Player 2",
+                        "BACK", "WAIT " + id("oneplayer")),
+                two.getSteps().stream().map(AppExplorerTest::show).toList());
+    }
+
+    @Test
+    void everyGeneratedTestPassesOnAFreshInstall() {
+        AppExploration exp = explore(new FakeApp(ticker));
+
+        List<TestCase> tests = new ExplorationTestGenerator(null, null, 15_000).generate(exp, version, "Tic Tac Toe", 10);
+
+        assertFalse(tests.isEmpty());
+        for (TestCase tc : tests) {
+            runOnFreshInstall(tc, new FakeApp(new FakeApp.FakeTicker()));
+        }
+    }
+
+    @Test
+    void anAdThatOpensLaterIsClosedWithBackAndNotRecorded() {
+        FakeApp app = new FakeApp(ticker);
+        app.adAfter.add("options|" + id("sound"));
+
+        AppExploration exp = explore(app);
+
+        assertEquals("COMPLETED", exp.getStatus(), exp.getErrorMessage());
+        assertEquals(List.of("Welcome", "One Player", "Two Player", "Options", "Tic Tac Toe Board"),
+                exp.getScreens().stream().map(Screen::getTitle).toList());
+        assertEquals("NO_CHANGE", find(exp, "S4", id("sound")).getOutcome());
+        assertFalse(app.adShowing, "back closed the ad");
+        assertTrue(exp.getTransientScreens().contains("MoPubActivity"));
+        assertTrue(exp.getLastTransientMillis() < 6000, "an ad long after launch is not part of starting the app: "
+                + exp.getLastTransientMillis());
+    }
+
+    @Test
+    void aTapThatAnAdGotInTheWayOfIsTriedAgain() {
+        FakeApp app = new FakeApp(ticker);
+        app.adBeforeNextTap = true;
+
+        AppExploration exp = explore(app);
+
+        Transition one = find(exp, "S1", id("oneplayer"));
+        assertEquals("NAVIGATED", one.getOutcome());
+        assertEquals("S2", one.getToScreen());
+        assertEquals(List.of("welcome|" + id("oneplayer"), "welcome|" + id("oneplayer")), app.tapped.subList(0, 2),
+                "the tap the ad got in the way of, then the same tap once the ad was closed");
+    }
+
+    @Test
+    void adScreensAreRecognised() {
+        assertTrue(com.capstone.platform.runner.execution.TransientScreens.isAd("com.mopub.mobileads.MoPubActivity"));
+        assertEquals("AdActivity", com.capstone.platform.runner.execution.TransientScreens.name("com.google.android.gms.ads.AdActivity"));
+        assertEquals("MoPubBrowser", com.capstone.platform.runner.execution.TransientScreens.name("com.mopub.common.MoPubBrowser"));
+        assertNull(com.capstone.platform.runner.execution.TransientScreens.name(".WelcomeActivity"));
+        assertFalse(com.capstone.platform.runner.execution.TransientScreens.isAd("com.optimesoftware.tictactoe.free.Options"));
+    }
+
+    /** Runs a generated test the way the runner does, on a freshly installed copy of the fake app. */
+    private static void runOnFreshInstall(TestCase tc, FakeApp app) {
+        app.promoUntil = 0; // the runner waits for the promo screen before each step
+        for (TestStep st : tc.getSteps()) {
+            String where = tc.getName() + ", step " + st.getOrder() + " (" + show(st) + ") on " + app.current;
+            switch (st.getAction()) {
+                case "WAIT" -> {
+                    if (st.getTarget() != null) assertNotNull(app.node(st.getTarget()), where);
+                }
+                case "CLICK" -> assertDoesNotThrow(() -> app.tap(st.getTarget()), where);
+                case "ASSERT" -> {
+                    FakeApp.Node n = app.node(st.getTarget());
+                    assertNotNull(n, where);
+                    if (st.getValue() != null) assertEquals(st.getValue(), n.text(), where);
+                }
+                case "BACK" -> app.back();
+                default -> fail("unexpected step in " + where);
+            }
+        }
+    }
+
+    private static String show(TestStep st) {
+        return st.getAction() + (st.getTarget() != null ? " " + st.getTarget() : "")
+                + (st.getValue() != null && !"WAIT".equals(st.getAction()) ? " = " + st.getValue() : "");
     }
 
     @Test

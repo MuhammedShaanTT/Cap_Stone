@@ -424,16 +424,19 @@ public class AppiumTestExecutor implements TestExecutor {
 
     /**
      * If a splash, promo or ad screen is in front, waits (up to {@code transient-timeout-seconds})
-     * for it to close by itself, pressing back once if it stays more than half that time.
+     * for it to close by itself, pressing back once if it stays more than half that time (an ad
+     * from an ad SDK after 10 s, since those rarely close by themselves).
      *
      * @return true if such a screen was showing
      */
     boolean waitOutTransientScreen(AndroidDriver driver, RunLog runLog) {
-        String name = TransientScreens.name(currentActivity(driver));
+        String activity = currentActivity(driver);
+        String name = TransientScreens.name(activity);
         if (name == null) {
             return false;
         }
         long timeoutMs = props.getTransientTimeoutSeconds() * 1000;
+        long backAfterMs = TransientScreens.isAd(activity) ? Math.min(10_000, timeoutMs / 2) : timeoutMs / 2;
         long started = System.currentTimeMillis();
         runLog.info("Waiting for " + name + " to close");
         boolean pressedBack = false;
@@ -445,7 +448,7 @@ public class AppiumTestExecutor implements TestExecutor {
                 sleep(500);
                 return true;
             }
-            if (!pressedBack && System.currentTimeMillis() - started > timeoutMs / 2) {
+            if (!pressedBack && System.currentTimeMillis() - started > backAfterMs) {
                 runLog.info(name + " is still open; pressing back");
                 pressedBack = true;
                 try {
