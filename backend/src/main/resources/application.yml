@@ -55,6 +55,16 @@ app:
     uninstall-before-run: ${DEVICE_UNINSTALL_BEFORE_RUN:true}
     adb-timeout-seconds: ${ADB_TIMEOUT_SECONDS:60}
 
+  # Self-healing: when a step's locator matches nothing, rank replacements from the UI hierarchy,
+  # try the best ones in the same session, and verify a repair with a clean re-run
+  healing:
+    enabled: ${HEALING_ENABLED:true}
+    min-confidence: ${HEALING_MIN_CONFIDENCE:0.5}
+    max-attempts: ${HEALING_MAX_ATTEMPTS:3}
+    max-candidates: ${HEALING_MAX_CANDIDATES:5}
+    candidate-timeout-seconds: ${HEALING_CANDIDATE_TIMEOUT_SECONDS:3}
+    verify-repairs: ${HEALING_VERIFY_REPAIRS:true}
+
   # Background job runner: picks up QUEUED test runs and executes them
   runner:
     enabled: ${RUNNER_ENABLED:true}

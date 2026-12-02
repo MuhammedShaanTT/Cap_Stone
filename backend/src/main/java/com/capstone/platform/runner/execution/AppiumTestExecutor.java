@@ -1,7 +1,14 @@
 package com.capstone.platform.runner.execution;
 
 import com.capstone.platform.model.TestCase;
+import com.capstone.platform.model.TestRun;
 import com.capstone.platform.model.TestRun.StepResult;
+import com.capstone.platform.runner.healing.HealingEvent;
+import com.capstone.platform.runner.healing.HealingEvent.CandidateTrial;
+import com.capstone.platform.runner.healing.HealingProperties;
+import com.capstone.platform.runner.healing.LocatorCandidate;
+import com.capstone.platform.runner.healing.LocatorRanker;
+import com.capstone.platform.runner.healing.UiHierarchy;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
@@ -24,14 +31,25 @@ import org.slf4j.LoggerFactory;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Executes a structured test case on an Android device/emulator through Appium (UiAutomator2).
  *
  * <p>Steps run in order; the first failure stops the run, a screenshot is captured, and the
  * remaining steps are reported as SKIPPED.
+ *
+ * <p>Self-healing: when a step fails because its locator matches nothing (and the app is still
+ * running), the executor reads the screen's UI hierarchy, ranks replacement elements with
+ * {@link LocatorRanker}, and tries the most confident ones in the same session. If one makes the
+ * step pass, the step is reported as HEALED and the run continues; later steps that use the same
+ * broken locator reuse the repair. Every attempt is returned as a {@link HealingEvent} so the
+ * processor can keep an audit record and queue a clean verification run.
  */
 public class AppiumTestExecutor implements TestExecutor {
 
@@ -39,10 +57,18 @@ public class AppiumTestExecutor implements TestExecutor {
 
     private final AppiumDriverFactory driverFactory;
     private final AppiumProperties props;
+    private final HealingProperties healing;
+    private final LocatorRanker ranker;
 
     public AppiumTestExecutor(AppiumDriverFactory driverFactory, AppiumProperties props) {
+        this(driverFactory, props, new HealingProperties());
+    }
+
+    public AppiumTestExecutor(AppiumDriverFactory driverFactory, AppiumProperties props, HealingProperties healing) {
         this.driverFactory = driverFactory;
         this.props = props;
+        this.healing = healing;
+        this.ranker = new LocatorRanker(healing.getMaxCandidates());
     }
 
     @Override
@@ -60,9 +86,23 @@ public class AppiumTestExecutor implements TestExecutor {
 
         // Validate every step before touching a device, so a broken definition costs nothing.
         List<StepSpec> specs = new ArrayList<>();
+        Map<Integer, Locator> overrides = new HashMap<>();
         try {
+            List<TestRun.LocatorOverride> requested = request.testRun() != null
+                    && request.testRun().getLocatorOverrides() != null
+                    ? request.testRun().getLocatorOverrides() : List.of();
+            for (TestRun.LocatorOverride o : requested) {
+                overrides.put(o.getOrder(), Locator.parse(o.getTarget()));
+            }
             for (TestCase.TestStep step : steps) {
-                specs.add(StepSpec.from(step));
+                StepSpec spec = StepSpec.from(step);
+                Locator override = overrides.get(spec.order());
+                if (override != null && spec.locator() != null) {
+                    runLog.info("Step " + spec.order() + ": verifying healed locator " + override
+                            + " in place of " + spec.locator());
+                    spec = spec.withLocator(override);
+                }
+                specs.add(spec);
             }
         } catch (StepFailure f) {
             runLog.error(f.getMessage());
@@ -97,10 +137,25 @@ public class AppiumTestExecutor implements TestExecutor {
 
         String environment = describeDevice(driver);
         runLog.info("Session " + driver.getSessionId() + " on " + environment);
+        boolean healingAllowed = healing.isEnabled() && request.allowHealing();
+        List<HealingEvent> healingEvents = new ArrayList<>();
+        Map<Locator, Locator> healedLocators = new HashMap<>();
+        Set<Locator> brokenAndUnhealed = new HashSet<>();
         try {
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(props.getElementTimeoutSeconds()));
             for (int i = 0; i < specs.size(); i++) {
                 StepSpec spec = specs.get(i);
+                String passStatus = "PASSED";
+                String passNote = overrides.containsKey(spec.order()) && spec.locator() != null
+                        ? "verifying healed locator" : null;
+                Locator reuse = spec.locator() != null ? healedLocators.get(spec.locator()) : null;
+                if (reuse != null) {
+                    healingEvents.add(HealingEvent.reused(spec.order(), spec.action(), spec.locator(), reuse));
+                    passStatus = "HEALED";
+                    passNote = "Reused healed locator " + reuse + " (was " + spec.locator() + ")";
+                    runLog.info("Step " + spec.order() + ": " + passNote);
+                    spec = spec.withLocator(reuse);
+                }
                 long start = System.currentTimeMillis();
                 runLog.info("Step " + spec.order() + ": " + spec.action()
                         + (spec.locator() != null ? " " + spec.locator() : "")
@@ -108,9 +163,24 @@ public class AppiumTestExecutor implements TestExecutor {
                         + (spec.description() != null ? " — " + spec.description() : ""));
                 try {
                     runStep(driver, wait, spec);
-                    results.add(stepResult(spec, "PASSED", System.currentTimeMillis() - start, null));
+                    results.add(stepResult(spec, passStatus, System.currentTimeMillis() - start, passNote));
                 } catch (RuntimeException | AssertionError e) {
                     String errorType = classify(e, driver, request);
+                    if (healingAllowed && reuse == null && ErrorTypes.LOCATOR_NOT_FOUND.equals(errorType)
+                            && spec.locator() != null && !brokenAndUnhealed.contains(spec.locator())) {
+                        HealingEvent event = heal(driver, spec, runLog);
+                        healingEvents.add(event);
+                        if (event.healed()) {
+                            healedLocators.put(spec.locator(), event.healedLocator());
+                            CandidateTrial chosen = event.chosen();
+                            String note = String.format(Locale.ROOT, "Healed: %s -> %s (confidence %.2f)",
+                                    spec.locator(), event.healedLocator(), chosen != null ? chosen.confidence() : 0);
+                            results.add(stepResult(spec.withLocator(event.healedLocator()), "HEALED",
+                                    System.currentTimeMillis() - start, note));
+                            continue;
+                        }
+                        brokenAndUnhealed.add(spec.locator());
+                    }
                     String msg = "Step " + spec.order() + " (" + spec.action() + ") failed: " + describe(e);
                     runLog.error(msg + " [" + errorType + "]");
                     results.add(stepResult(spec, "FAILED", System.currentTimeMillis() - start, msg));
@@ -118,11 +188,13 @@ public class AppiumTestExecutor implements TestExecutor {
                         results.add(stepResult(rest, "SKIPPED", 0L, null));
                     }
                     return new ExecutionResult(ErrorTypes.runStatusFor(errorType), errorType, msg,
-                            results, environment, screenshot(driver, runLog));
+                            results, environment, screenshot(driver, runLog), healingEvents);
                 }
             }
-            runLog.info("All " + specs.size() + " steps passed");
-            return ExecutionResult.passed(results, environment);
+            long healed = results.stream().filter(r -> "HEALED".equals(r.getStatus())).count();
+            runLog.info("All " + specs.size() + " steps passed"
+                    + (healed > 0 ? " (" + healed + " after self-healing)" : ""));
+            return ExecutionResult.passed(results, environment, healingEvents);
         } finally {
             try {
                 driver.quit();
@@ -143,6 +215,87 @@ public class AppiumTestExecutor implements TestExecutor {
                         + " after " + props.getElementTimeoutSeconds() + "s");
             }
             throw e;
+        }
+    }
+
+    /**
+     * Ranks replacement elements from the current screen and tries the best ones in this session.
+     * A trial is the step itself with the candidate locator, so "passed" means the step really
+     * did its job (clicked, typed, or found the expected text), not just that an element exists.
+     */
+    HealingEvent heal(AndroidDriver driver, StepSpec spec, RunLog runLog) {
+        String source;
+        try {
+            source = driver.getPageSource();
+        } catch (RuntimeException e) {
+            String note = "Could not read the page source: " + firstLine(e.getMessage());
+            runLog.error("Self-healing skipped for step " + spec.order() + ": " + note);
+            return new HealingEvent(spec.order(), spec.action(), spec.locator(), null, List.of(), false, null, null, note);
+        }
+        byte[] shot = quietScreenshot(driver);
+        UiHierarchy screen;
+        try {
+            screen = UiHierarchy.parse(source);
+        } catch (IllegalArgumentException e) {
+            runLog.error("Self-healing skipped for step " + spec.order() + ": " + e.getMessage());
+            return new HealingEvent(spec.order(), spec.action(), spec.locator(), null, List.of(), false,
+                    source, shot, e.getMessage());
+        }
+        List<LocatorCandidate> ranked = ranker.rank(spec, screen);
+        runLog.info("Self-healing step " + spec.order() + ": " + screen.nodes().size() + " elements on screen, "
+                + ranked.size() + " candidate(s) for " + spec.locator());
+        if (ranked.isEmpty()) {
+            return new HealingEvent(spec.order(), spec.action(), spec.locator(), null, List.of(), false, source, shot,
+                    "No element on the screen resembles the old locator");
+        }
+
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(healing.getCandidateTimeoutSeconds()));
+        List<CandidateTrial> trials = new ArrayList<>();
+        Locator healed = null;
+        int attempts = 0;
+        for (LocatorCandidate c : ranked) {
+            String element = c.node().describe();
+            if (healed != null) {
+                trials.add(new CandidateTrial(c.locator(), c.confidence(), c.rationale(), element, "NOT_TRIED",
+                        "a higher-ranked candidate already passed"));
+                continue;
+            }
+            if (c.confidence() < healing.getMinConfidence()) {
+                trials.add(new CandidateTrial(c.locator(), c.confidence(), c.rationale(), element, "NOT_TRIED",
+                        "below the minimum confidence " + healing.getMinConfidence()));
+                continue;
+            }
+            if (attempts >= healing.getMaxAttempts()) {
+                trials.add(new CandidateTrial(c.locator(), c.confidence(), c.rationale(), element, "NOT_TRIED",
+                        "attempt limit reached"));
+                continue;
+            }
+            attempts++;
+            try {
+                doStep(driver, shortWait, spec.withLocator(c.locator()));
+                healed = c.locator();
+                trials.add(new CandidateTrial(c.locator(), c.confidence(), c.rationale(), element, "PASSED", null));
+                runLog.info(String.format(Locale.ROOT, "  candidate %s (confidence %.2f) PASSED", c.locator(), c.confidence()));
+            } catch (RuntimeException | AssertionError e) {
+                trials.add(new CandidateTrial(c.locator(), c.confidence(), c.rationale(), element, "FAILED", describe(e)));
+                runLog.info(String.format(Locale.ROOT, "  candidate %s (confidence %.2f) failed: %s",
+                        c.locator(), c.confidence(), describe(e)));
+            }
+        }
+        String note = healed != null ? null : attempts == 0
+                ? "No candidate reached the minimum confidence " + healing.getMinConfidence()
+                : "None of the " + attempts + " candidate(s) tried made the step pass";
+        if (note != null) {
+            runLog.info("  " + note);
+        }
+        return new HealingEvent(spec.order(), spec.action(), spec.locator(), healed, trials, false, source, shot, note);
+    }
+
+    private static byte[] quietScreenshot(AndroidDriver driver) {
+        try {
+            return driver.getScreenshotAs(OutputType.BYTES);
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 

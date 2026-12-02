@@ -5,6 +5,9 @@ import com.capstone.platform.model.TestCase;
 import com.capstone.platform.model.TestCase.TestStep;
 import com.capstone.platform.model.TestRun;
 import com.capstone.platform.model.TestRun.StepResult;
+import com.capstone.platform.runner.healing.HealingEvent;
+import com.capstone.platform.runner.healing.HealingProperties;
+import com.capstone.platform.runner.healing.LocatorRankerTest;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.appmanagement.ApplicationState;
@@ -157,5 +160,105 @@ class AppiumTestExecutorTest {
         assertEquals("ERROR", result.status());
         assertEquals(ErrorTypes.INVALID_STEP, result.errorType());
         verifyNoInteractions(factory);
+    }
+
+    // --- self-healing ---
+
+    private AppiumTestExecutor healingExecutor() {
+        HealingProperties healing = new HealingProperties();
+        healing.setCandidateTimeoutSeconds(1);
+        return new AppiumTestExecutor(r -> driver, props, healing);
+    }
+
+    private void brokenLoginButton() throws Exception {
+        when(driver.findElement(AppiumBy.id("btn_login_submit"))).thenThrow(new NoSuchElementException("gone"));
+        when(driver.findElements(AppiumBy.id("btn_login_submit"))).thenReturn(List.of());
+        when(driver.queryAppState("com.example.calculator")).thenReturn(ApplicationState.RUNNING_IN_FOREGROUND);
+        when(driver.getPageSource()).thenReturn(LocatorRankerTest.loginScreen());
+    }
+
+    @Test
+    void brokenLocatorIsHealedFromTheUiHierarchyAndTheRunContinues() throws Exception {
+        brokenLoginButton();
+        WebElement signIn = element("Sign in");
+        WebElement title = element("Home");
+        when(driver.findElement(AppiumBy.id("com.example.shop:id/btn_submit_login_v2"))).thenReturn(signIn);
+        when(driver.findElement(AppiumBy.id("home_title"))).thenReturn(title);
+
+        ExecutionResult result = healingExecutor().execute(request(
+                step(1, "CLICK", "btn_login_submit", null),
+                step(2, "ASSERT", "home_title", "Home"),
+                step(3, "CLICK", "btn_login_submit", null)));
+
+        assertEquals("PASSED", result.status());
+        assertEquals("HEALED", result.stepResults().get(0).getStatus());
+        assertEquals("id=com.example.shop:id/btn_submit_login_v2", result.stepResults().get(0).getTarget());
+        assertTrue(result.stepResults().get(0).getMessage().contains("Healed: id=btn_login_submit"));
+        assertEquals("PASSED", result.stepResults().get(1).getStatus());
+        assertEquals("HEALED", result.stepResults().get(2).getStatus(), "same broken locator reuses the repair");
+        verify(signIn, times(2)).click();
+
+        assertEquals(2, result.healingEvents().size());
+        HealingEvent event = result.healingEvents().get(0);
+        assertTrue(event.healed());
+        assertFalse(event.reused());
+        assertEquals("PASSED", event.candidates().get(0).outcome());
+        assertNotNull(event.pageSource());
+        assertTrue(result.healingEvents().get(1).reused());
+    }
+
+    @Test
+    void candidateThatDoesNotPassTheStepIsNotAcceptedAsARepair() throws Exception {
+        brokenLoginButton();
+        // The best candidate exists but the assertion on its text fails: not a valid repair.
+        WebElement signIn = element("Log in");
+        when(driver.findElement(AppiumBy.id("com.example.shop:id/btn_submit_login_v2"))).thenReturn(signIn);
+        when(driver.findElement(AppiumBy.id("com.example.shop:id/btn_forgot"))).thenThrow(new NoSuchElementException("x"));
+        when(driver.findElement(AppiumBy.id("com.example.shop:id/login_root"))).thenThrow(new NoSuchElementException("x"));
+
+        ExecutionResult result = healingExecutor().execute(request(
+                step(1, "ASSERT", "btn_login_submit", "Sign in")));
+
+        assertEquals("FAILED", result.status());
+        assertEquals(ErrorTypes.LOCATOR_NOT_FOUND, result.errorType());
+        HealingEvent event = result.healingEvents().get(0);
+        assertFalse(event.healed());
+        assertEquals("FAILED", event.candidates().get(0).outcome());
+        assertTrue(event.candidates().get(0).message().contains("expected text 'Sign in'"));
+    }
+
+    @Test
+    void verificationRunsUseOverridesAndNeverHeal() throws Exception {
+        brokenLoginButton();
+        WebElement signIn = element("Sign in");
+        when(driver.findElement(AppiumBy.id("com.example.shop:id/btn_submit_login_v2"))).thenReturn(signIn);
+        TestCase tc = TestCase.builder().id("tc1").name("t")
+                .steps(List.of(step(1, "CLICK", "btn_login_submit", null))).build();
+        TestRun run = TestRun.builder().id("r2").verifiesProposalIds(List.of("p1"))
+                .locatorOverrides(List.of(new TestRun.LocatorOverride(1, "id=com.example.shop:id/btn_submit_login_v2")))
+                .build();
+
+        ExecutionResult result = healingExecutor().execute(
+                new ExecutionRequest(run, tc, appVersion, null, new RunLog(), false));
+
+        assertEquals("PASSED", result.status());
+        assertEquals("PASSED", result.stepResults().get(0).getStatus());
+        assertEquals("verifying healed locator", result.stepResults().get(0).getMessage());
+        assertTrue(result.healingEvents().isEmpty());
+        verify(driver, never()).getPageSource();
+    }
+
+    @Test
+    void healingCanBeTurnedOff() throws Exception {
+        brokenLoginButton();
+        HealingProperties off = new HealingProperties();
+        off.setEnabled(false);
+
+        ExecutionResult result = new AppiumTestExecutor(r -> driver, props, off).execute(request(
+                step(1, "CLICK", "btn_login_submit", null)));
+
+        assertEquals(ErrorTypes.LOCATOR_NOT_FOUND, result.errorType());
+        assertTrue(result.healingEvents().isEmpty());
+        verify(driver, never()).getPageSource();
     }
 }

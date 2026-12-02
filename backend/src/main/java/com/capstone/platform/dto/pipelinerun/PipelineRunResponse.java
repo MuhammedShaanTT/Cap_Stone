@@ -11,6 +11,7 @@ public record PipelineRunResponse(
         String commitSha,
         String branch,
         String triggerType,
+        String appVersionId,
         String status,
         Integer testRunCount,
         Integer testPassCount,

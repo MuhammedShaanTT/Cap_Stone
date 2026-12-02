@@ -23,5 +23,8 @@ public record TestRunResponse(
         List<String> artifactRefs,
         String executedBy,
         String environment,
-        List<StepResult> stepResults
+        List<StepResult> stepResults,
+        Boolean healed,
+        List<String> healingProposalIds,
+        List<String> verifiesProposalIds
 ) {}

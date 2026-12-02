@@ -1,5 +1,7 @@
 package com.capstone.platform.runner;
 
+import com.capstone.platform.dto.pipelinerun.CreatePipelineRunRequest;
+import com.capstone.platform.dto.pipelinerun.PipelineRunResponse;
 import com.capstone.platform.dto.testrun.CreateTestRunRequest;
 import com.capstone.platform.dto.testrun.TestRunResponse;
 import com.capstone.platform.exception.ApiException;
@@ -16,6 +18,7 @@ import com.capstone.platform.repository.PipelineRunRepository;
 import com.capstone.platform.repository.ProjectRepository;
 import com.capstone.platform.repository.TestCaseRepository;
 import com.capstone.platform.repository.TestRunRepository;
+import com.capstone.platform.service.PipelineRunService;
 import com.capstone.platform.service.TestRunService;
 import de.bwaldvogel.mongo.MongoServer;
 import de.bwaldvogel.mongo.backend.memory.MemoryBackend;
@@ -64,6 +67,7 @@ class TestRunRunnerIntegrationTest {
     }
 
     @Autowired TestRunService testRunService;
+    @Autowired PipelineRunService pipelineRunService;
     @Autowired TestRunQueue queue;
     @Autowired TestRunProcessor processor;
     @Autowired PipelineRunAggregator aggregator;
@@ -154,6 +158,74 @@ class TestRunRunnerIntegrationTest {
         assertEquals(2, finished.getTestRunCount());
         assertEquals(1, finished.getTestPassCount());
         assertNotNull(finished.getCompletedAt());
+    }
+
+    @Test
+    void creatingAPipelineRunQueuesItsTestsAndFollowsTheirResults() throws Exception {
+        // Nothing approved yet, so every non-archived case runs against the latest version.
+        PipelineRunResponse created = pipelineRunService.createPipelineRun(version.getProjectId(),
+                new CreatePipelineRunRequest("abc1234", "main", null));
+        assertEquals("PENDING", created.status());
+        assertEquals(version.getId(), created.appVersionId());
+        assertEquals(2, created.testRunCount());
+        List<TestRun> queued = testRunRepository.findByPipelineRunId(created.id());
+        assertEquals(2, queued.size());
+        assertTrue(queued.stream().allMatch(r -> "QUEUED".equals(r.getStatus())
+                && version.getId().equals(r.getAppVersionId())));
+
+        TestRunWorker worker = new TestRunWorker(queue, processor, aggregator, workerProps("w1"));
+        drain(worker);
+        worker.shutdown();
+
+        PipelineRunResponse finished = pipelineRunService.getPipelineRun(created.id());
+        assertEquals("FAILED", finished.status());
+        assertEquals(2, finished.testRunCount());
+        assertEquals(1, finished.testPassCount());
+        assertNotNull(finished.completedAt());
+    }
+
+    @Test
+    void pipelineRunsPreferApprovedCasesAndHonourExplicitSelection() throws Exception {
+        goodCase.setStatus("APPROVED");
+        testCaseRepository.save(goodCase);
+
+        PipelineRunResponse approvedOnly = pipelineRunService.createPipelineRun(version.getProjectId(),
+                new CreatePipelineRunRequest(null, "main", null));
+        assertEquals(1, approvedOnly.testRunCount());
+        assertEquals(goodCase.getId(), testRunRepository.findByPipelineRunId(approvedOnly.id()).get(0).getTestCaseId());
+
+        TestRunWorker worker = new TestRunWorker(queue, processor, aggregator, workerProps("w1"));
+        drain(worker);
+        worker.shutdown();
+        assertEquals("SUCCEEDED", pipelineRunService.getPipelineRun(approvedOnly.id()).status());
+
+        PipelineRunResponse explicit = pipelineRunService.createPipelineRun(version.getProjectId(),
+                new CreatePipelineRunRequest(null, "main", "MANUAL", version.getId(),
+                        List.of(brokenCase.getId()), null));
+        assertEquals(1, explicit.testRunCount());
+        assertEquals(brokenCase.getId(), testRunRepository.findByPipelineRunId(explicit.id()).get(0).getTestCaseId());
+    }
+
+    @Test
+    void pipelineRunsAreRejectedWhenThereIsNothingToRun() {
+        Project empty = projectRepository.save(Project.builder().name("Empty " + System.nanoTime()).build());
+        long before = pipelineRunRepository.count();
+
+        ApiException noVersion = assertThrows(ApiException.class, () -> pipelineRunService.createPipelineRun(
+                empty.getId(), new CreatePipelineRunRequest(null, "main", null)));
+        assertEquals(HttpStatus.BAD_REQUEST, noVersion.getStatus());
+
+        appVersionRepository.save(AppVersion.builder().projectId(empty.getId()).version("1.0.0").build());
+        ApiException noCases = assertThrows(ApiException.class, () -> pipelineRunService.createPipelineRun(
+                empty.getId(), new CreatePipelineRunRequest(null, "main", null)));
+        assertEquals(HttpStatus.BAD_REQUEST, noCases.getStatus());
+
+        ApiException foreignCase = assertThrows(ApiException.class, () -> pipelineRunService.createPipelineRun(
+                empty.getId(), new CreatePipelineRunRequest(null, "main", null, null,
+                        List.of(goodCase.getId()), null)));
+        assertEquals(HttpStatus.BAD_REQUEST, foreignCase.getStatus());
+
+        assertEquals(before, pipelineRunRepository.count());
     }
 
     @Test

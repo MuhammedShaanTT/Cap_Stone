@@ -10,6 +10,7 @@ import com.capstone.platform.runner.execution.ExecutionRequest;
 import com.capstone.platform.runner.execution.ExecutionResult;
 import com.capstone.platform.runner.execution.RunLog;
 import com.capstone.platform.runner.execution.TestExecutor;
+import com.capstone.platform.runner.healing.HealingRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -36,19 +37,22 @@ public class TestRunProcessor {
     private final RunArtifactStore artifactStore;
     private final PipelineRunAggregator pipelineAggregator;
     private final TestExecutor executor;
+    private final HealingRecorder healingRecorder;
 
     public TestRunProcessor(TestCaseRepository testCaseRepository,
                             AppVersionRepository appVersionRepository,
                             TestRunQueue queue,
                             RunArtifactStore artifactStore,
                             PipelineRunAggregator pipelineAggregator,
-                            TestExecutor executor) {
+                            TestExecutor executor,
+                            HealingRecorder healingRecorder) {
         this.testCaseRepository = testCaseRepository;
         this.appVersionRepository = appVersionRepository;
         this.queue = queue;
         this.artifactStore = artifactStore;
         this.pipelineAggregator = pipelineAggregator;
         this.executor = executor;
+        this.healingRecorder = healingRecorder;
     }
 
     public TestRun process(TestRun run, String workerId) {
@@ -75,7 +79,13 @@ public class TestRunProcessor {
                 } else {
                     runLog.info("Test case '" + testCase.getName() + "' (" + testCase.getSteps().size()
                             + " steps) on app version " + appVersion.getVersion());
-                    result = executor.execute(new ExecutionRequest(run, testCase, appVersion, apkPath, runLog));
+                    boolean verificationRun = run.getVerifiesProposalIds() != null && !run.getVerifiesProposalIds().isEmpty();
+                    if (verificationRun) {
+                        runLog.info("Verification run for healing proposal(s) " + run.getVerifiesProposalIds()
+                                + ": self-healing is off");
+                    }
+                    result = executor.execute(new ExecutionRequest(run, testCase, appVersion, apkPath, runLog,
+                            !verificationRun));
                 }
             }
         } catch (RuntimeException e) {
@@ -87,6 +97,17 @@ public class TestRunProcessor {
         Instant startedAt = run.getStartedAt() != null ? run.getStartedAt() : completedAt;
         runLog.info("Finished with status " + result.status()
                 + (result.errorType() != null ? " (" + result.errorType() + ")" : ""));
+
+        HealingRecorder.Recorded healing = HealingRecorder.Recorded.NONE;
+        try {
+            healing = healingRecorder.record(run, projectId, result, workerId, runLog);
+        } catch (RuntimeException e) {
+            log.warn("Could not record self-healing for test run {}: {}", run.getId(), e.getMessage());
+        }
+        if (!healing.proposals().isEmpty()) {
+            runLog.info("Self-healing: " + healing.proposals().size() + " proposal(s) recorded "
+                    + healing.proposalIds());
+        }
 
         List<String> artifacts = new ArrayList<>(run.getArtifactRefs() != null ? run.getArtifactRefs() : List.of());
         if (result.screenshot() != null) {
@@ -105,10 +126,20 @@ public class TestRunProcessor {
         if (result.environment() != null) {
             run.setEnvironment(result.environment());
         }
+        boolean healedStep = result.stepResults().stream().anyMatch(s -> "HEALED".equals(s.getStatus()));
+        run.setHealed(healedStep ? Boolean.TRUE : null);
+        run.setHealingProposalIds(healing.proposalIds());
 
         if (!queue.complete(run, workerId)) {
             log.warn("Test run {} changed while executing (reaped or cancelled); result {} discarded",
                     run.getId(), result.status());
+        } else {
+            try {
+                healingRecorder.afterRunCompleted(run, healing);
+                healingRecorder.onVerificationRunFinished(run);
+            } catch (RuntimeException e) {
+                log.warn("Could not update self-healing records for test run {}: {}", run.getId(), e.getMessage());
+            }
         }
         pipelineAggregator.refresh(run.getPipelineRunId());
         log.info("Test run {} finished: {}{}", run.getId(), result.status(),
