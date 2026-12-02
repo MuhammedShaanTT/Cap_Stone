@@ -247,7 +247,8 @@ Uploading a real APK starts automatic testing; nothing else needs to be clicked:
    texts, press back when back returns), and one per in-app link back to a known screen. With
    `GEMINI_API_KEY` set, Gemini gets the same screen map and may add more tests, but every step it
    writes is checked against the map first: unknown elements, guessed texts and steps whose effect
-   was never seen are cut. Generated tests are saved as `APPROVED` with `generatedBy` `EXPLORER`
+   was never seen are cut (the backend log says which step was cut and why). Generated tests are
+   saved as `APPROVED` with `generatedBy` `EXPLORER`
    (or `AI_GEMINI_EXPLORED`); auto-generated tests of older uploads are archived, hand-written
    ones are never touched.
 4. **Run them** as a pipeline run (`triggerType` `UPLOAD`), one test at a time on the emulator.
@@ -256,7 +257,8 @@ The **Automatic testing** column on App Versions shows each step (*Waiting for e
 *Exploring app*, *Writing tests*, then *N/M passed*); **🔍 Screens** shows every screen the explorer
 found with its screenshot, and **▶ Test again** repeats the whole thing. The test runner also waits
 for splash, promo and ad screens to close before each step, presses *Wait* on Android's "isn't
-responding" dialog, and retries a session once when the low-memory killer stops Appium's helper app.
+responding" dialog, taps once more when a busy emulator dropped a tap (the step's note then says
+so), and retries a session once when the low-memory killer stops Appium's helper app.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|

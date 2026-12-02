@@ -199,6 +199,32 @@ class ExplorationTestGeneratorTest {
     }
 
     @Test
+    void eachDroppedOrCutStepSaysWhy() throws Exception {
+        ExplorationTestGenerator.ScreenMap map = new ExplorationTestGenerator.ScreenMap(exploration);
+        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        List<String> why = new ArrayList<>();
+
+        List<TestStep> invented = heuristicsOnly().validate(map, json.readTree("""
+                [{"action":"CLICK","target":"id/cell_0_0"},
+                 {"action":"ASSERT","target":"id/game_status_label","value":"X wins"}]"""), why);
+
+        assertTrue(invented.isEmpty());
+        assertEquals(List.of("cut at step 1: there is no 'id/cell_0_0' to tap on S1",
+                "nothing is left that checks the screen"), why);
+
+        why.clear();
+        List<TestStep> guessed = heuristicsOnly().validate(map, json.readTree("""
+                [{"action":"CLICK","target":"%1$s:id/options"},
+                 {"action":"ASSERT","target":"%1$s:id/title","value":"Settings"},
+                 {"action":"SWIPE","value":"UP"}]""".formatted(FakeApp.PKG)), why);
+
+        assertEquals(2, guessed.size());
+        assertEquals(2, why.size(), why.toString());
+        assertTrue(why.get(0).startsWith("step 2: checks only that"), why.get(0));
+        assertEquals("cut at step 3: SWIPE isn't something exploring can confirm", why.get(1));
+    }
+
+    @Test
     void geminiFailuresJustMeanNoExtraTests() {
         ExplorationTestGenerator broken = new ExplorationTestGenerator(p -> "not json", "m", 10_000);
         ExplorationTestGenerator down = new ExplorationTestGenerator(p -> null, "m", 10_000);
