@@ -10,6 +10,7 @@ import com.capstone.platform.model.Artifact;
 import com.capstone.platform.repository.AppVersionRepository;
 import com.capstone.platform.repository.ArtifactRepository;
 import com.capstone.platform.repository.ProjectRepository;
+import com.capstone.platform.service.apk.ApkManifestReader;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -38,15 +39,18 @@ public class AppVersionService {
     private final ProjectRepository projectRepository;
     private final ArtifactRepository artifactRepository;
     private final String artifactBasePath;
+    private final boolean autoTestOnUpload;
 
     public AppVersionService(AppVersionRepository appVersionRepository,
                              ProjectRepository projectRepository,
                              ArtifactRepository artifactRepository,
-                             @Value("${app.artifacts.base-path:./data/artifacts}") String artifactBasePath) {
+                             @Value("${app.artifacts.base-path:./data/artifacts}") String artifactBasePath,
+                             @Value("${app.autotest.on-upload:true}") boolean autoTestOnUpload) {
         this.appVersionRepository = appVersionRepository;
         this.projectRepository = projectRepository;
         this.artifactRepository = artifactRepository;
         this.artifactBasePath = artifactBasePath;
+        this.autoTestOnUpload = autoTestOnUpload;
     }
 
     public AppVersionResponse createAppVersion(String projectId, CreateAppVersionRequest request) {
@@ -124,13 +128,27 @@ public class AppVersionService {
                     .build();
             artifact = artifactRepository.save(artifact);
 
-            // Update AppVersion
+            // Update AppVersion. The package name and version code come from the APK itself, so the
+            // runner launches the app that was actually uploaded.
             appVersion.setArtifactRef(artifact.getId());
             appVersion.setChecksum(checksum);
             appVersion.setFileSizeBytes(fileSize);
-            appVersion = appVersionRepository.save(appVersion);
+            var apkInfo = ApkManifestReader.read(targetFilePath);
+            apkInfo.ifPresent(info -> {
+                appVersion.setPackageName(info.packageName());
+                if (info.versionCode() != null) {
+                    appVersion.setVersionCode(info.versionCode());
+                }
+            });
+            if (apkInfo.isEmpty()) {
+                markAutoTest(appVersion, "SKIPPED",
+                        "Not an installable APK (no compiled AndroidManifest.xml), so it can't be tested on a device.");
+            } else if (autoTestOnUpload) {
+                markAutoTest(appVersion, "PENDING", "Waiting to install and explore the app on the emulator.");
+            }
+            AppVersion saved = appVersionRepository.save(appVersion);
 
-            return toResponse(appVersion);
+            return toResponse(saved);
         } catch (NoSuchAlgorithmException | IOException e) {
             throw new ApiException("Failed to store APK artifact: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
@@ -157,11 +175,36 @@ public class AppVersionService {
                         .projectId(projectId)
                         .version(finalVer)
                         .platform("ANDROID")
-                        .packageName("com.example.calculator")
-                        .versionCode("1")
                         .build()));
 
         return uploadApk(projectId, appVersion.getId(), file);
+    }
+
+    /**
+     * Starts automatic testing again for a version with an uploaded APK: explore the app on the
+     * emulator, generate test cases from its real screens and queue a pipeline run.
+     */
+    public AppVersionResponse restartAutoTest(String projectId, String versionId) {
+        AppVersion appVersion = appVersionRepository.findById(versionId)
+                .orElseThrow(() -> new ResourceNotFoundException("AppVersion", versionId));
+        if (!projectId.equals(appVersion.getProjectId())) {
+            throw new ResourceNotFoundException("AppVersion", versionId);
+        }
+        if (appVersion.getArtifactRef() == null) {
+            throw new ApiException("Upload an APK for this version first.", HttpStatus.BAD_REQUEST);
+        }
+        if ("EXPLORING".equals(appVersion.getAutoTestStatus()) || "GENERATING".equals(appVersion.getAutoTestStatus())) {
+            throw new ApiException("Automatic testing is already running for this version.", HttpStatus.CONFLICT);
+        }
+        markAutoTest(appVersion, "PENDING", "Waiting to install and explore the app on the emulator.");
+        appVersion.setAutoTestPipelineRunId(null);
+        return toResponse(appVersionRepository.save(appVersion));
+    }
+
+    private static void markAutoTest(AppVersion v, String status, String message) {
+        v.setAutoTestStatus(status);
+        v.setAutoTestMessage(message);
+        v.setAutoTestUpdatedAt(Instant.now());
     }
 
     private AppVersionResponse toResponse(AppVersion av) {
@@ -172,10 +215,16 @@ public class AppVersionService {
                 av.getPlatform(),
                 av.getArtifactRef(),
                 av.getChecksum(),
+                av.getChecksum(),
                 av.getFileSizeBytes(),
                 av.getPackageName(),
                 av.getVersionCode(),
-                av.getCreatedAt()
+                av.getCreatedAt(),
+                av.getAutoTestStatus(),
+                av.getAutoTestMessage(),
+                av.getAutoTestPipelineRunId(),
+                av.getAutoTestExplorationId(),
+                av.getAutoTestUpdatedAt()
         );
     }
 }

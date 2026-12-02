@@ -1,5 +1,6 @@
 package com.capstone.platform.config;
 
+import com.capstone.platform.controller.SpaForwardController;
 import com.capstone.platform.security.JwtAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -47,6 +48,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
                 .requestMatchers("/", "/index.html", "/static/**", "/css/**", "/js/**", "/assets/**", "/favicon.ico").permitAll()
+                // Pages of the React app (the app itself asks for a login before calling the API)
+                .requestMatchers(HttpMethod.GET, SpaForwardController.ROUTES).permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()

@@ -76,6 +76,9 @@ public class TestRunWorker {
             if (devices != null && !devices.canStartRuns()) {
                 return;
             }
+            if (devices != null && devices.usesDevice() && devices.isBusy()) {
+                return; // an app exploration has the emulator; runs start when it is done
+            }
             while (inFlight.get() < slots) {
                 Optional<TestRun> claimed = queue.claimNext(props.getWorkerId());
                 if (claimed.isEmpty()) {
@@ -86,7 +89,11 @@ public class TestRunWorker {
                 log.info("Claimed test run {} (test case {})", run.getId(), run.getTestCaseId());
                 pool.submit(() -> {
                     try {
-                        processor.process(run, props.getWorkerId());
+                        if (devices != null && devices.usesDevice()) {
+                            devices.withDevice(() -> processor.process(run, props.getWorkerId()));
+                        } else {
+                            processor.process(run, props.getWorkerId());
+                        }
                     } catch (Throwable t) {
                         log.error("Test run {} crashed the worker thread", run.getId(), t);
                     } finally {

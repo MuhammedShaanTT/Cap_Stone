@@ -9,6 +9,7 @@ import com.capstone.platform.runner.healing.HealingProperties;
 import com.capstone.platform.runner.healing.LocatorCandidate;
 import com.capstone.platform.runner.healing.LocatorRanker;
 import com.capstone.platform.runner.healing.UiHierarchy;
+import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
@@ -156,15 +157,34 @@ public class AppiumTestExecutor implements TestExecutor {
                     runLog.info("Step " + spec.order() + ": " + passNote);
                     spec = spec.withLocator(reuse);
                 }
+                waitOutTransientScreen(driver, runLog);
                 long start = System.currentTimeMillis();
                 runLog.info("Step " + spec.order() + ": " + spec.action()
                         + (spec.locator() != null ? " " + spec.locator() : "")
                         + (spec.value() != null && !"TYPE".equals(spec.action()) ? " value=" + spec.value() : "")
                         + (spec.description() != null ? " — " + spec.description() : ""));
+                Throwable failure = null;
                 try {
                     runStep(driver, wait, spec);
+                } catch (RuntimeException | AssertionError first) {
+                    failure = first;
+                    // Something may have covered the app while the step waited: Android's "not
+                    // responding" dialog or a promo/ad screen. Clear it and try the step once more.
+                    if (closeNotRespondingDialog(driver, runLog) || waitOutTransientScreen(driver, runLog)) {
+                        try {
+                            runStep(driver, wait, spec);
+                            failure = null;
+                        } catch (RuntimeException | AssertionError again) {
+                            failure = again;
+                        }
+                    }
+                }
+                if (failure == null) {
                     results.add(stepResult(spec, passStatus, System.currentTimeMillis() - start, passNote));
-                } catch (RuntimeException | AssertionError e) {
+                    continue;
+                }
+                {
+                    Throwable e = failure;
                     String errorType = classify(e, driver, request);
                     if (healingAllowed && reuse == null && ErrorTypes.LOCATOR_NOT_FOUND.equals(errorType)
                             && spec.locator() != null && !brokenAndUnhealed.contains(spec.locator())) {
@@ -398,6 +418,68 @@ public class AppiumTestExecutor implements TestExecutor {
             ApplicationState state = driver.queryAppState(pkg);
             return state == ApplicationState.NOT_RUNNING || state == ApplicationState.NOT_INSTALLED;
         } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * If a splash, promo or ad screen is in front, waits (up to {@code transient-timeout-seconds})
+     * for it to close by itself, pressing back once if it stays more than half that time.
+     *
+     * @return true if such a screen was showing
+     */
+    boolean waitOutTransientScreen(AndroidDriver driver, RunLog runLog) {
+        String name = TransientScreens.name(currentActivity(driver));
+        if (name == null) {
+            return false;
+        }
+        long timeoutMs = props.getTransientTimeoutSeconds() * 1000;
+        long started = System.currentTimeMillis();
+        runLog.info("Waiting for " + name + " to close");
+        boolean pressedBack = false;
+        while (System.currentTimeMillis() - started < timeoutMs) {
+            sleep(1000);
+            String now = TransientScreens.name(currentActivity(driver));
+            if (now == null) {
+                runLog.info(name + " closed after " + (System.currentTimeMillis() - started) / 1000 + "s");
+                sleep(500);
+                return true;
+            }
+            if (!pressedBack && System.currentTimeMillis() - started > timeoutMs / 2) {
+                runLog.info(name + " is still open; pressing back");
+                pressedBack = true;
+                try {
+                    driver.pressKey(new KeyEvent(AndroidKey.BACK));
+                } catch (RuntimeException ignored) {
+                    // keep waiting
+                }
+            }
+        }
+        runLog.info(name + " did not close within " + timeoutMs / 1000 + "s");
+        return true;
+    }
+
+    private static String currentActivity(AndroidDriver driver) {
+        try {
+            Object a = driver.executeScript("mobile: getCurrentActivity");
+            return a != null ? a.toString() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Presses Wait on Android's "... isn't responding" dialog if it is showing. */
+    boolean closeNotRespondingDialog(AndroidDriver driver, RunLog runLog) {
+        try {
+            List<WebElement> wait = driver.findElements(AppiumBy.id(TransientScreens.ANR_WAIT_BUTTON));
+            if (wait == null || wait.isEmpty()) {
+                return false;
+            }
+            wait.get(0).click();
+            runLog.info("Closed Android's \"isn't responding\" dialog (pressed Wait)");
+            sleep(1000);
+            return true;
+        } catch (RuntimeException e) {
             return false;
         }
     }

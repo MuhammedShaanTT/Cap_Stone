@@ -1,0 +1,94 @@
+.explore-modal {
+  width: min(1100px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.explore-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  color: var(--meta-text-secondary);
+  font-size: 0.85rem;
+}
+.explore-summary strong { color: var(--meta-text-primary); }
+.explore-summary code { color: var(--meta-text-primary); }
+
+.explore-note {
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--meta-border);
+  color: var(--meta-text-secondary);
+  font-size: 0.85rem;
+}
+.explore-note-warn { border-color: var(--verdict-warning-border); background: var(--verdict-warning-bg); }
+.explore-note-error { border-color: var(--verdict-threat-border); background: var(--verdict-threat-bg); }
+
+.explore-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.explore-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--meta-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--meta-bg-card);
+}
+
+.explore-shot {
+  width: 100%;
+  height: 300px;
+  object-fit: contain;
+  background: #000;
+}
+.explore-shot-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--meta-text-muted);
+  font-size: 0.8rem;
+}
+
+.explore-card-body { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.explore-card-title { font-weight: 700; color: var(--meta-text-primary); font-size: 0.9rem; }
+.explore-key {
+  display: inline-block;
+  padding: 0 0.4rem;
+  margin-right: 0.25rem;
+  border-radius: 6px;
+  background: var(--meta-blue-subtle);
+  color: var(--meta-blue-light);
+  font-size: 0.75rem;
+}
+.explore-card-path { color: var(--meta-text-muted); font-size: 0.78rem; }
+
+.explore-elements {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--meta-text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.explore-elements li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explore-el-class { color: var(--meta-text-muted); }
+.explore-tag {
+  margin-left: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  border: 1px solid var(--meta-border);
+  font-size: 0.68rem;
+  color: var(--meta-text-muted);
+}
+.explore-more { color: var(--meta-text-muted); }
+
+.explore-taps { margin-top: 1rem; }

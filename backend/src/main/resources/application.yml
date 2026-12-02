@@ -46,6 +46,7 @@ app:
     udid: ${APPIUM_UDID:}
     platform-version: ${APPIUM_PLATFORM_VERSION:}
     element-timeout-seconds: ${APPIUM_ELEMENT_TIMEOUT_SECONDS:10}
+    transient-timeout-seconds: ${APPIUM_TRANSIENT_TIMEOUT_SECONDS:45}   # wait for splash/promo/ad screens to close
 
   # Local test device: the Android Studio emulator on this machine, found through adb.
   # Each run uninstalls the app and Appium installs the uploaded APK fresh.
@@ -64,6 +65,17 @@ app:
     max-candidates: ${HEALING_MAX_CANDIDATES:5}
     candidate-timeout-seconds: ${HEALING_CANDIDATE_TIMEOUT_SECONDS:3}
     verify-repairs: ${HEALING_VERIFY_REPAIRS:true}
+
+  # Automatic testing after an APK upload: install the app on the emulator, tap through its screens,
+  # write test cases from what is really there and queue them as a pipeline run
+  autotest:
+    enabled: ${AUTOTEST_ENABLED:true}
+    on-upload: ${AUTOTEST_ON_UPLOAD:true}
+    max-taps: ${AUTOTEST_MAX_TAPS:15}            # taps while exploring, over all screens
+    max-depth: ${AUTOTEST_MAX_DEPTH:2}           # 1 = first screen only, 2 = also the screens it opens
+    max-test-cases: ${AUTOTEST_MAX_TEST_CASES:10}
+    launch-timeout-seconds: ${AUTOTEST_LAUNCH_TIMEOUT_SECONDS:60}
+    settle-timeout-seconds: ${AUTOTEST_SETTLE_TIMEOUT_SECONDS:12}
 
   # Background job runner: picks up QUEUED test runs and executes them
   runner:

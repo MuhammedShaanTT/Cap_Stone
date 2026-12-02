@@ -3,7 +3,9 @@ package com.capstone.platform.controller;
 import com.capstone.platform.dto.aiplan.AiTestPlanResponse;
 import com.capstone.platform.dto.appversion.AppVersionResponse;
 import com.capstone.platform.dto.appversion.CreateAppVersionRequest;
+import com.capstone.platform.model.AppExploration;
 import com.capstone.platform.service.AiTestPlanService;
+import com.capstone.platform.service.AppExplorationService;
 import com.capstone.platform.service.AppVersionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -28,10 +30,13 @@ public class AppVersionController {
 
     private final AppVersionService appVersionService;
     private final AiTestPlanService aiTestPlanService;
+    private final AppExplorationService explorationService;
 
-    public AppVersionController(AppVersionService appVersionService, AiTestPlanService aiTestPlanService) {
+    public AppVersionController(AppVersionService appVersionService, AiTestPlanService aiTestPlanService,
+                                AppExplorationService explorationService) {
         this.appVersionService = appVersionService;
         this.aiTestPlanService = aiTestPlanService;
+        this.explorationService = explorationService;
     }
 
     @PostMapping
@@ -73,6 +78,32 @@ public class AppVersionController {
             @RequestParam("file") MultipartFile file) {
         AppVersionResponse response = appVersionService.uploadApkDirect(projectId, version, file);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{versionId}/auto-test")
+    @Operation(summary = "Test this version automatically again: explore the app on the emulator, write tests from its real screens and run them")
+    public ResponseEntity<AppVersionResponse> restartAutoTest(
+            @PathVariable String projectId,
+            @PathVariable String versionId) {
+        return ResponseEntity.ok(appVersionService.restartAutoTest(projectId, versionId));
+    }
+
+    @GetMapping("/{versionId}/exploration")
+    @Operation(summary = "What the explorer saw for this version: screens, their elements and the taps between them")
+    public ResponseEntity<AppExploration> getExploration(
+            @PathVariable String projectId,
+            @PathVariable String versionId) {
+        return ResponseEntity.ok(explorationService.latest(projectId, versionId));
+    }
+
+    @GetMapping(value = "/{versionId}/exploration/screens/{screenKey}/screenshot", produces = MediaType.IMAGE_PNG_VALUE)
+    @Operation(summary = "Screenshot of one explored screen (S1, S2, ...)")
+    public ResponseEntity<byte[]> getExplorationScreenshot(
+            @PathVariable String projectId,
+            @PathVariable String versionId,
+            @PathVariable String screenKey) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .body(explorationService.screenshot(projectId, versionId, screenKey));
     }
 
     @PostMapping("/{versionId}/generate-ai-plan")

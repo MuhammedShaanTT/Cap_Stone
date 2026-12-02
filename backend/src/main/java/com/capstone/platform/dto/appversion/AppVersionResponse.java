@@ -4,7 +4,8 @@ import java.time.Instant;
 
 /**
  * App version response DTO.
- * Supports both checksum and sha256Checksum field names.
+ * Supports both checksum and sha256Checksum field names. The autoTest fields report automatic
+ * testing after an upload (explore the app on the emulator, write tests, queue a pipeline run).
  */
 public record AppVersionResponse(
         String id,
@@ -17,7 +18,12 @@ public record AppVersionResponse(
         Long fileSizeBytes,
         String packageName,
         String versionCode,
-        Instant createdAt
+        Instant createdAt,
+        String autoTestStatus,
+        String autoTestMessage,
+        String autoTestPipelineRunId,
+        String autoTestExplorationId,
+        Instant autoTestUpdatedAt
 ) {
     public AppVersionResponse(
             String id,
@@ -31,6 +37,7 @@ public record AppVersionResponse(
             String versionCode,
             Instant createdAt
     ) {
-        this(id, projectId, version, platform, artifactRef, checksum, checksum, fileSizeBytes, packageName, versionCode, createdAt);
+        this(id, projectId, version, platform, artifactRef, checksum, checksum, fileSizeBytes, packageName, versionCode,
+                createdAt, null, null, null, null, null);
     }
 }
