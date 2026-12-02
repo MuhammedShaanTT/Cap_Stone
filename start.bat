@@ -27,14 +27,14 @@ echo [2/2] Starting Spring Boot Backend (Java 17)...
 echo   URL       : http://localhost:8080 (Serves Modular Sauce Labs Frontend)
 echo   Swagger UI: http://localhost:8080/swagger-ui.html
 echo   Actuator  : http://localhost:8080/actuator/health
-echo   Dev Server: cd frontend && npm.cmd run dev (Optional Vite Hot-Reload on port 3000)
+echo   Dev Server: cd frontend ^&^& npm.cmd run dev (Optional Vite Hot-Reload on port 3000)
 echo.
 
 if exist "backend\target\platform-0.1.0-SNAPSHOT.jar" (
     java -jar backend\target\platform-0.1.0-SNAPSHOT.jar
 ) else (
     cd backend
-    mvn spring-boot:run
+    call mvn spring-boot:run
 )
 
 pause
