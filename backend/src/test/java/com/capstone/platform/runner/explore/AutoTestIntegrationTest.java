@@ -176,6 +176,22 @@ class AutoTestIntegrationTest {
     }
 
     @Test
+    void testingAgainReplacesTheTestsWrittenTheFirstTime() throws Exception {
+        AppVersion v = versions.findById(uploadTicTacToe("1.60").id()).orElseThrow();
+        when(explorer.explore(any(), anyString())).thenAnswer(inv -> exploreFakeApp(inv.getArgument(0)));
+        autoTestService.run(v);
+        List<String> first = testCases.findByAppVersionId(v.getId()).stream().map(TestCase::getId).toList();
+
+        appVersionService.restartAutoTest(project.getId(), v.getId());
+        autoTestService.run(versions.findById(v.getId()).orElseThrow());
+
+        List<TestCase> all = testCases.findByAppVersionId(v.getId());
+        assertEquals(2 * first.size(), all.size());
+        assertTrue(all.stream().filter(tc -> first.contains(tc.getId())).allMatch(tc -> "ARCHIVED".equals(tc.getStatus())));
+        assertEquals(first.size(), all.stream().filter(tc -> "APPROVED".equals(tc.getStatus())).count());
+    }
+
+    @Test
     void aFailedExplorationIsShownOnTheVersion() throws Exception {
         AppVersion v = versions.findById(uploadTicTacToe("1.61").id()).orElseThrow();
         when(explorer.explore(any(), anyString())).thenAnswer(inv -> explorations.save(AppExploration.builder()

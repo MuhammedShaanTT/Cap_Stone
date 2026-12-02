@@ -106,12 +106,12 @@ public class AutoTestService {
     }
 
     /**
-     * Test cases generated for earlier uploads target an older build; archive them so "Trigger New
-     * Run" picks the ones for the newest build. Hand-written cases are never touched.
+     * Test cases generated earlier (for an older upload, or for this one before "Test again") are
+     * replaced by the new ones: archive them so "Trigger New Run" doesn't run both. Hand-written
+     * cases are never touched.
      */
     long archiveOlderGeneratedTests(AppVersion v) {
         Query older = new Query(Criteria.where("projectId").is(v.getProjectId())
-                .and("appVersionId").ne(v.getId())
                 .and("generatedBy").in(ExplorationTestGenerator.BY_EXPLORER, ExplorationTestGenerator.BY_AI)
                 .and("status").ne("ARCHIVED"));
         return mongo.updateMulti(older, new Update().set("status", "ARCHIVED"), TestCase.class).getModifiedCount();
