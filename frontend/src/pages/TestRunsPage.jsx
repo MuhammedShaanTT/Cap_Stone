@@ -4,6 +4,18 @@ import { projectService } from '../services/projectService';
 import { useToast } from '../context/ToastContext';
 import './TestRunsPage.css';
 
+const ACTIVE_STATUSES = new Set(['PENDING', 'RUNNING']);
+
+function pipelineSummary(r) {
+  const total = r.testRunCount ?? 0;
+  const passed = r.testPassCount ?? 0;
+  if (total === 0) return 'No test runs queued.';
+  if (r.status === 'PENDING') return `${total} test run${total === 1 ? '' : 's'} waiting for a worker.`;
+  if (r.status === 'RUNNING') return `Running ${total} test${total === 1 ? '' : 's'}, ${passed} passed so far.`;
+  const secs = r.durationMs != null ? ` in ${(r.durationMs / 1000).toFixed(1)}s` : '';
+  return `${passed} of ${total} tests passed${secs}.`;
+}
+
 export default function TestRunsPage() {
   const { projectId } = useParams();
   const { notifySuccess, notifyError } = useToast();
@@ -14,16 +26,18 @@ export default function TestRunsPage() {
   const [branchInput, setBranchInput] = useState('main');
   const [showModal, setShowModal] = useState(false);
 
-  const fetchRuns = useCallback(async () => {
+  const fetchRuns = useCallback(async ({ quiet = false } = {}) => {
     if (!projectId) return;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const data = await projectService.getPipelineRuns(projectId);
-      setRuns(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      list.sort((a, b) => new Date(b.startedAt || 0) - new Date(a.startedAt || 0));
+      setRuns(list);
     } catch (err) {
-      notifyError(err.message || 'Could not fetch pipeline runs');
+      if (!quiet) notifyError(err.message || 'Could not fetch pipeline runs');
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [projectId, notifyError]);
 
@@ -31,12 +45,22 @@ export default function TestRunsPage() {
     fetchRuns();
   }, [fetchRuns]);
 
+  // Keep refreshing while any pipeline still has queued or running tests.
+  const hasActiveRuns = runs.some((r) => ACTIVE_STATUSES.has(r.status));
+  useEffect(() => {
+    if (!hasActiveRuns) return undefined;
+    const timer = setInterval(() => fetchRuns({ quiet: true }), 3000);
+    return () => clearInterval(timer);
+  }, [hasActiveRuns, fetchRuns]);
+
   const handleTriggerRun = async (e) => {
     e.preventDefault();
     setTriggering(true);
     try {
-      await projectService.createPipelineRun(projectId, branchInput.trim() || 'main');
-      notifySuccess(`CI/CD Pipeline run dispatched for branch "${branchInput}"!`, 'Pipeline Triggered');
+      const branch = branchInput.trim() || 'main';
+      const created = await projectService.createPipelineRun(projectId, branch);
+      const count = created?.testRunCount ?? 0;
+      notifySuccess(`Queued ${count} test run${count === 1 ? '' : 's'} for branch "${branch}".`, 'Pipeline started');
       setShowModal(false);
       await fetchRuns();
     } catch (err) {
@@ -60,7 +84,7 @@ export default function TestRunsPage() {
           <button onClick={() => setShowModal(true)} className="btn btn-primary">
             ⚡ Trigger New Run
           </button>
-          <button onClick={fetchRuns} className="btn btn-secondary">
+          <button onClick={() => fetchRuns()} className="btn btn-secondary">
             ↻ Refresh
           </button>
         </div>
@@ -110,7 +134,7 @@ export default function TestRunsPage() {
               </thead>
               <tbody>
                 {runs.map((r) => {
-                  const isPassed = r.status === 'PASSED' || r.status === 'SUCCESS';
+                  const isPassed = r.status === 'SUCCEEDED';
                   const isFailed = r.status === 'FAILED';
                   return (
                     <tr key={r.id}>
@@ -132,12 +156,12 @@ export default function TestRunsPage() {
                       </td>
                       <td>
                         <span style={{ fontSize: '0.78rem', color: 'var(--meta-text-muted)' }}>
-                          {r.createdAt ? new Date(r.createdAt).toLocaleString() : 'Just now'}
+                          {r.startedAt ? new Date(r.startedAt).toLocaleString() : 'Just now'}
                         </span>
                       </td>
                       <td>
                         <span className="meta-run-summary">
-                          {r.summary || 'Queued. Device execution is not wired up yet.'}
+                          {pipelineSummary(r)}
                         </span>
                       </td>
                       <td>
@@ -183,6 +207,11 @@ export default function TestRunsPage() {
                   className="meta-input"
                 />
               </div>
+
+              <p className="meta-page-sub" style={{ marginTop: 0 }}>
+                Runs the project&apos;s approved test cases (or all of them if none are approved yet)
+                against the latest uploaded app version.
+              </p>
 
               <div className="meta-modal-footer">
                 <button
