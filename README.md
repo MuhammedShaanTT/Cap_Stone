@@ -174,16 +174,59 @@ You can also use [`test-api.http`](test-api.http) to click-and-run individual AP
 
 ---
 
-## ⚙️ Test Run Worker (Appium)
+## ⚙️ Test Run Worker (Android Studio emulator + Appium)
 
-Queued test runs are picked up by a background worker inside the backend and executed on an
-Android device or emulator through Appium (UiAutomator2).
+Users only upload an APK on the web page. Queued test runs are picked up by a background worker
+inside the backend and run on the **Android Studio emulator running on the same machine as the
+backend**, through Appium (UiAutomator2). The backend finds the emulator by itself through `adb`,
+and before every run it uninstalls the previous build and has Appium install the uploaded APK
+fresh, so each run starts from a clean app. Runs go **one at a time** because they share the one
+emulator.
 
-1. Start an emulator (or plug in a device) and check `adb devices` lists it.
-2. Install and start Appium 2 with the UiAutomator2 driver:
-   `npm i -g appium && appium driver install uiautomator2 && appium`
-3. Upload the APK to the app version (or make sure `packageName` is already installed), then
-   `POST /api/v1/test-cases/{id}/test-runs`. The run goes `QUEUED → RUNNING → PASSED / FAILED / ERROR`.
+The **App Versions** and **Test Runs** pages show a status bar: green when the emulator and
+Appium are ready, amber with the exact fix when something is missing (no emulator, emulator still
+booting, Appium not running, adb not found). While it is amber, queued runs stay `QUEUED` and start
+on their own once everything is up. The same check is available at `GET /api/v1/runner/device`
+(`?refresh=true` to re-check now).
+
+### One-time setup on Windows
+
+1. **Install Android Studio** from <https://developer.android.com/studio> and open it once so it
+   downloads the Android SDK (it goes to `%LOCALAPPDATA%\Android\Sdk`).
+2. **Create a virtual phone:** Android Studio → **More Actions / Tools → Device Manager** →
+   **Create Virtual Device** → pick e.g. *Pixel 7* → a system image with **Google APIs**
+   (API 34 is a good choice) → Finish.
+3. **Set `ANDROID_HOME` and put adb on PATH** (Appium needs both). In PowerShell, then open a new
+   terminal so they take effect:
+   ```powershell
+   $sdk = "$env:LOCALAPPDATA\Android\Sdk"
+   [Environment]::SetEnvironmentVariable("ANDROID_HOME", $sdk, "User")
+   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+   [Environment]::SetEnvironmentVariable("Path", "$userPath;$sdk\platform-tools", "User")
+   ```
+   Java 17 must also be installed with `JAVA_HOME` set (the backend already needs it).
+4. **Install Node.js 18+** from <https://nodejs.org>, then Appium and its Android driver:
+   ```powershell
+   npm install -g appium
+   appium driver install uiautomator2
+   ```
+
+### Every time you test
+
+1. **Start the emulator:** Android Studio → Device Manager → press ▶ next to your virtual phone,
+   and wait for the Android home screen. (Without opening Android Studio:
+   `& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -list-avds`, then
+   `& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd <name>`.)
+2. **Check adb sees it:** `adb devices` should list `emulator-5554   device`.
+3. **Start Appium** in its own terminal and leave it open: `appium`
+4. **Start the platform** (`.\start.ps1` or `start.bat`) and open the web page. The status bar on
+   the Test Runs page should be green.
+5. Upload the APK on **App Versions**, then trigger a pipeline run or a test run. Watch the
+   emulator: the app is installed, the steps run, and results come back on the page.
+
+macOS / Linux work the same way; the SDK is in `~/Library/Android/sdk` or `~/Android/Sdk`.
+
+### Results
 
 Each run records per-step results, the device it ran on, a `run.log` artifact and, on failure,
 a `failure.png` screenshot. `FAILED` means the app misbehaved (`LOCATOR_NOT_FOUND`,
@@ -199,11 +242,24 @@ and `uiautomator=…` are also accepted.
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `APPIUM_URL` | `http://localhost:4723` | Appium server |
-| `APPIUM_UDID` | _(any)_ | adb serial to pin a device |
+| `APPIUM_UDID` | _(auto)_ | adb serial to pin one device; blank picks the running emulator |
+| `ADB_PATH` | _(auto)_ | Full path to `adb.exe` if it is not under `ANDROID_HOME` or the default SDK folder |
+| `DEVICE_WAIT_FOR_DEVICE` | `true` | Keep runs `QUEUED` until emulator + Appium are up (`false` = fail them with `ENVIRONMENT`) |
+| `DEVICE_UNINSTALL_BEFORE_RUN` | `true` | Uninstall the app before each run for a clean install |
 | `RUNNER_EXECUTOR` | `appium` | `dry-run` validates steps without a device |
 | `RUNNER_ENABLED` | `true` | Turn the worker off |
-| `RUNNER_MAX_CONCURRENT_RUNS` | `1` | Parallel runs (one per device) |
+| `RUNNER_MAX_CONCURRENT_RUNS` | `1` | Forced to 1 with `appium` (one emulator, one test at a time) |
 | `RUNNER_MAX_RUN_DURATION_SECONDS` | `900` | Runs stuck longer are marked `ERROR` |
+
+### Troubleshooting
+
+| Status bar says | Fix |
+|-----------------|-----|
+| *No Android emulator is running* | Start a virtual device in Android Studio's Device Manager |
+| *Emulator … is still starting up* | Wait for the home screen; runs start on their own |
+| *Appium is not running at http://localhost:4723* | Run `appium` in a terminal and keep it open |
+| *adb was not found* | Install Android Studio, or set `ANDROID_HOME` / `ADB_PATH` |
+| Run fails with *Could not find adb* / *ANDROID_HOME* in `run.log` | Appium was started before `ANDROID_HOME` was set: close it and run `appium` in a new terminal |
 
 ## 📐 REST API Endpoints Overview
 

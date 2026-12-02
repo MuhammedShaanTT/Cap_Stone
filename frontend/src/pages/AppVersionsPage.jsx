@@ -5,6 +5,7 @@ import { qualityService } from '../services/qualityService';
 import { useToast } from '../context/ToastContext';
 import AiPlanViewer from '../components/Console/AiPlanViewer';
 import './AppVersionsPage.css';
+import DeviceStatusBanner from '../components/Device/DeviceStatusBanner';
 
 export default function AppVersionsPage() {
   const { projectId } = useParams();
@@ -219,6 +220,8 @@ export default function AppVersionsPage() {
           </button>
         </div>
       </div>
+
+      <DeviceStatusBanner />
 
       {/* METADEFENDER DRAG & DROP ZONE */}
       <div className="meta-dropzone-card">

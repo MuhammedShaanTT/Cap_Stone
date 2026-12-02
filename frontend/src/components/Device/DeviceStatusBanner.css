@@ -1,0 +1,45 @@
+.device-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--meta-border);
+  background: var(--meta-bg-card);
+  color: var(--meta-text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.device-banner-text { flex: 1; min-width: 0; }
+.device-banner-text strong { color: var(--meta-text-primary); }
+.device-banner-text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--meta-text-primary);
+}
+.device-banner-fix { color: var(--meta-text-muted); }
+
+.device-banner-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--meta-text-muted);
+}
+
+.device-banner-ok { border-color: var(--verdict-clean-border); background: var(--verdict-clean-bg); }
+.device-banner-ok .device-banner-dot { background: var(--verdict-clean); }
+
+.device-banner-warn { border-color: var(--verdict-warning-border); background: var(--verdict-warning-bg); }
+.device-banner-warn .device-banner-dot { background: var(--verdict-warning); }
+
+.device-banner-info { border-color: var(--meta-border-highlight); background: var(--meta-blue-subtle); }
+.device-banner-info .device-banner-dot { background: var(--meta-cyan); }
+
+.device-banner-btn { flex: none; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .device-banner { flex-wrap: wrap; }
+  .device-banner-btn { width: 100%; }
+}

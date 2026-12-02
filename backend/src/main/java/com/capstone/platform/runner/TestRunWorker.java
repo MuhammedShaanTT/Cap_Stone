@@ -1,6 +1,7 @@
 package com.capstone.platform.runner;
 
 import com.capstone.platform.model.TestRun;
+import com.capstone.platform.runner.device.DeviceManager;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Background loop that pulls QUEUED test runs and executes them, at most
  * {@code app.runner.max-concurrent-runs} at a time. Registered by {@link RunnerConfig} only when
  * {@code app.runner.enabled=true}.
+ *
+ * <p>With a real device (the Appium executor) runs go one at a time, because they share the single
+ * emulator, and runs stay QUEUED while the emulator or Appium is not available.
  */
 public class TestRunWorker {
 
@@ -28,21 +32,37 @@ public class TestRunWorker {
     private final RunnerProperties props;
     private final ExecutorService pool;
     private final AtomicInteger inFlight = new AtomicInteger();
+    private final DeviceManager devices;
+    private final int slots;
 
     public TestRunWorker(TestRunQueue queue, TestRunProcessor processor,
                          PipelineRunAggregator pipelineAggregator, RunnerProperties props) {
+        this(queue, processor, pipelineAggregator, props, null);
+    }
+
+    public TestRunWorker(TestRunQueue queue, TestRunProcessor processor,
+                         PipelineRunAggregator pipelineAggregator, RunnerProperties props,
+                         DeviceManager devices) {
         this.queue = queue;
         this.processor = processor;
         this.pipelineAggregator = pipelineAggregator;
         this.props = props;
+        this.devices = devices;
+        int configured = Math.max(1, props.getMaxConcurrentRuns());
+        if (devices != null && devices.usesDevice() && configured > 1) {
+            log.warn("app.runner.max-concurrent-runs={} ignored: test runs share one device, so they run one at a time",
+                    configured);
+            configured = 1;
+        }
+        this.slots = configured;
         AtomicInteger n = new AtomicInteger();
-        this.pool = Executors.newFixedThreadPool(Math.max(1, props.getMaxConcurrentRuns()), r -> {
+        this.pool = Executors.newFixedThreadPool(slots, r -> {
             Thread t = new Thread(r, "test-run-worker-" + n.incrementAndGet());
             t.setDaemon(true);
             return t;
         });
         log.info("Test run worker {} started (executor slots: {}, poll every {} ms)",
-                props.getWorkerId(), props.getMaxConcurrentRuns(), props.getPollIntervalMs());
+                props.getWorkerId(), slots, props.getPollIntervalMs());
     }
 
     @Scheduled(fixedDelayString = "${app.runner.poll-interval-ms:2000}",
@@ -50,7 +70,13 @@ public class TestRunWorker {
     public void poll() {
         try {
             reapStaleRuns();
-            while (inFlight.get() < Math.max(1, props.getMaxConcurrentRuns())) {
+            if (inFlight.get() >= slots) {
+                return;
+            }
+            if (devices != null && !devices.canStartRuns()) {
+                return;
+            }
+            while (inFlight.get() < slots) {
                 Optional<TestRun> claimed = queue.claimNext(props.getWorkerId());
                 if (claimed.isEmpty()) {
                     return;
