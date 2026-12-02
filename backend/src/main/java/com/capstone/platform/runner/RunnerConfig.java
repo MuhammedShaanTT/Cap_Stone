@@ -1,5 +1,6 @@
 package com.capstone.platform.runner;
 
+import com.capstone.platform.runner.device.DeviceManager;
 import com.capstone.platform.runner.execution.AppiumDriverFactory;
 import com.capstone.platform.runner.execution.AppiumProperties;
 import com.capstone.platform.runner.execution.AppiumTestExecutor;
@@ -23,8 +24,8 @@ public class RunnerConfig {
 
     @Bean
     @ConditionalOnMissingBean
-    public AppiumDriverFactory appiumDriverFactory(AppiumProperties appiumProperties) {
-        return AppiumDriverFactory.remote(appiumProperties);
+    public AppiumDriverFactory appiumDriverFactory(AppiumProperties appiumProperties, DeviceManager deviceManager) {
+        return AppiumDriverFactory.remote(appiumProperties, deviceManager);
     }
 
     @Bean
@@ -43,7 +44,8 @@ public class RunnerConfig {
     @Bean
     @ConditionalOnProperty(prefix = "app.runner", name = "enabled", havingValue = "true", matchIfMissing = true)
     public TestRunWorker testRunWorker(TestRunQueue queue, TestRunProcessor processor,
-                                       PipelineRunAggregator pipelineAggregator, RunnerProperties props) {
-        return new TestRunWorker(queue, processor, pipelineAggregator, props);
+                                       PipelineRunAggregator pipelineAggregator, RunnerProperties props,
+                                       DeviceManager deviceManager) {
+        return new TestRunWorker(queue, processor, pipelineAggregator, props, deviceManager);
     }
 }

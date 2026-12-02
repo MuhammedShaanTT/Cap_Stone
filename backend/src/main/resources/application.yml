@@ -47,12 +47,20 @@ app:
     platform-version: ${APPIUM_PLATFORM_VERSION:}
     element-timeout-seconds: ${APPIUM_ELEMENT_TIMEOUT_SECONDS:10}
 
+  # Local test device: the Android Studio emulator on this machine, found through adb.
+  # Each run uninstalls the app and Appium installs the uploaded APK fresh.
+  device:
+    adb-path: ${ADB_PATH:}                        # blank = ANDROID_HOME, %LOCALAPPDATA%\Android\Sdk, then PATH
+    wait-for-device: ${DEVICE_WAIT_FOR_DEVICE:true}   # keep runs QUEUED until emulator + Appium are up
+    uninstall-before-run: ${DEVICE_UNINSTALL_BEFORE_RUN:true}
+    adb-timeout-seconds: ${ADB_TIMEOUT_SECONDS:60}
+
   # Background job runner: picks up QUEUED test runs and executes them
   runner:
     enabled: ${RUNNER_ENABLED:true}
     executor: ${RUNNER_EXECUTOR:appium}          # appium | dry-run (validate steps, no device)
     poll-interval-ms: ${RUNNER_POLL_INTERVAL_MS:2000}
-    max-concurrent-runs: ${RUNNER_MAX_CONCURRENT_RUNS:1}
+    max-concurrent-runs: ${RUNNER_MAX_CONCURRENT_RUNS:1}   # forced to 1 with appium: one emulator, one test at a time
     max-run-duration-seconds: ${RUNNER_MAX_RUN_DURATION_SECONDS:900}
 
   # Artifact Storage

@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { projectService } from '../services/projectService';
 import { useToast } from '../context/ToastContext';
 import './TestRunsPage.css';
+import DeviceStatusBanner from '../components/Device/DeviceStatusBanner';
 
 export default function TestRunsPage() {
   const { projectId } = useParams();
@@ -65,6 +66,8 @@ export default function TestRunsPage() {
           </button>
         </div>
       </div>
+
+      <DeviceStatusBanner />
 
       {/* Runs Table Card */}
       <div className="meta-runs-card">
