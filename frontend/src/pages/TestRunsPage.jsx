@@ -5,7 +5,6 @@ import { useToast } from '../context/ToastContext';
 import { Play, RefreshCw, X } from 'lucide-react';
 import { humanize } from '../utils/format';
 import './TestRunsPage.css';
-import DeviceStatusBanner from '../components/Device/DeviceStatusBanner';
 
 const ACTIVE_STATUSES = new Set(['PENDING', 'RUNNING']);
 
@@ -92,8 +91,6 @@ export default function TestRunsPage() {
           </button>
         </div>
       </div>
-
-      <DeviceStatusBanner />
 
       {/* Runs Table Card */}
       <div className="meta-runs-card">

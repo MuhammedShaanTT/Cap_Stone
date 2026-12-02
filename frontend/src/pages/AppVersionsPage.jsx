@@ -7,7 +7,6 @@ import AiPlanViewer from '../components/Console/AiPlanViewer';
 import ExplorationViewer from '../components/Console/ExplorationViewer';
 import { Check, CircleCheck, Copy, FileCheck2, Plus, RefreshCw, Upload, X } from 'lucide-react';
 import './AppVersionsPage.css';
-import DeviceStatusBanner from '../components/Device/DeviceStatusBanner';
 
 const AUTOTEST_ACTIVE = ['PENDING', 'WAITING_FOR_DEVICE', 'EXPLORING', 'GENERATING'];
 const PIPELINE_ACTIVE = ['PENDING', 'QUEUED', 'RUNNING'];
@@ -302,8 +301,6 @@ export default function AppVersionsPage() {
           </button>
         </div>
       </div>
-
-      <DeviceStatusBanner />
 
       <div className="meta-dropzone-card">
         <div className="meta-section-title">
