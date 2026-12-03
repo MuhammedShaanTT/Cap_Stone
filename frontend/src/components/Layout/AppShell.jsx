@@ -7,6 +7,7 @@ import {
   ChevronsUpDown, CircleAlert, FolderOpen, LayoutDashboard, ListChecks, LogOut, Menu, Play,
   Settings, Shield, Smartphone, Wrench, X,
 } from 'lucide-react';
+import DeviceStatusBanner from '../Device/DeviceStatusBanner';
 import './AppShell.css';
 
 export default function AppShell() {
@@ -197,6 +198,10 @@ export default function AppShell() {
         </header>
 
         <main className="meta-page-body">
+          {/* The device status sits outside the animated page so it stays put between the pages that run tests */}
+          {/\/(versions|test-runs)$/.test(location.pathname) && (
+            <div className="meta-shell-device"><DeviceStatusBanner /></div>
+          )}
           {/* Keyed by path so each page change replays the short fade and rise */}
           <div key={location.pathname} className="meta-page-enter">
             <Outlet />

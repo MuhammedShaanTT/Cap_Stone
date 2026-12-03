@@ -261,6 +261,7 @@
   max-width: 1440px;
   width: 100%;
 }
+.meta-shell-device:not(:empty) { margin-bottom: 24px; }
 
 @media (max-width: 1024px) {
   .meta-sidebar {

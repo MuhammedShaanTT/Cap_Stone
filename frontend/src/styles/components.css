@@ -315,6 +315,8 @@ input[type='checkbox'] {
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
+  /* No fade at all here, so a page change never blinks blank */
+  .meta-page-enter, .meta-page-enter > * > * { animation: none !important; }
 }
 
 @keyframes meta-spin {
