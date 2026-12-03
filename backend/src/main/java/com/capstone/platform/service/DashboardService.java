@@ -38,10 +38,12 @@ public class DashboardService {
         }
 
         long appVersionCount = appVersionRepository.findByProjectId(projectId).size();
-        long testCaseCount = testCaseRepository.findByProjectId(projectId).size();
-
-        // Collect all test runs for test cases in this project
         var testCases = testCaseRepository.findByProjectId(projectId);
+        // Archived test cases (e.g. the generated tests that "Test again" replaced) are not part
+        // of the project's test suite any more, so they are left out of the count.
+        long testCaseCount = testCases.stream().filter(tc -> !"ARCHIVED".equals(tc.getStatus())).count();
+
+        // Runs of every test case, archived ones included: those runs still happened.
         long testRunCount = 0;
         long testRunPassedCount = 0;
         long testRunFailedCount = 0;

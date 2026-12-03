@@ -36,11 +36,11 @@ You can start the platform with a single command:
 #### Option A: One-Click Startup Script (Recommended)
 **Windows** (PowerShell or Command Prompt):
 ```powershell
-# PowerShell:
-.\start.ps1
-
-# Or in Windows CMD:
+# Windows CMD:
 start.bat
+
+# Or PowerShell (Windows blocks local scripts by default, so allow it for this run):
+powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
 **macOS / Linux** (Terminal):
@@ -155,11 +155,11 @@ The [`test-data`](test-data) directory holds the sample files used by the demo.
 With the platform running, run the automated prototype verification script:
 
 ```powershell
-# Windows PowerShell:
-.\test-api.ps1
-
 # Windows Command Prompt:
 test-api.bat
+
+# Or Windows PowerShell:
+powershell -ExecutionPolicy Bypass -File .\test-api.ps1
 ```
 
 ```bash
@@ -219,8 +219,8 @@ on their own once everything is up. The same check is available at `GET /api/v1/
    `& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd <name>`.)
 2. **Check adb sees it:** `adb devices` should list `emulator-5554   device`.
 3. **Start Appium** in its own terminal and leave it open: `appium`
-4. **Start the platform** (`.\start.ps1` or `start.bat`) and open the web page. The status bar on
-   the Test Runs page should be green.
+4. **Start the platform** (`start.bat`, or `powershell -ExecutionPolicy Bypass -File .\start.ps1`)
+   and open the web page. The status bar on the Test Runs page should be green.
 5. Upload the APK on **App Versions**. That's all: the platform installs it on the emulator,
    explores its screens, writes test cases from them and runs them (see *Automatic testing after
    upload* below). Watch the emulator; progress and results show on the App Versions and Test
