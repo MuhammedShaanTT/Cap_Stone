@@ -68,6 +68,21 @@ public class TestRun {
     @Builder.Default
     private List<LocatorOverride> locatorOverrides = List.of();
 
+    /**
+     * Set on a run that verifies an AI agent's fix: the whole step list with the fix applied, used
+     * instead of the test case's steps. Healing is off for these runs.
+     */
+    private List<TestCase.TestStep> stepsOverride;
+
+    /** Set on a run that verifies an AI agent's fix: the agent attempt it checks. */
+    private String verifiesAgentAttemptId;
+
+    /** True for runs that only check a repair; they never heal or start the AI agent themselves. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isVerificationRun() {
+        return (verifiesProposalIds != null && !verifiesProposalIds.isEmpty()) || verifiesAgentAttemptId != null;
+    }
+
     @Data
     @Builder
     @NoArgsConstructor

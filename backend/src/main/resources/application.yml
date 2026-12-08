@@ -66,6 +66,31 @@ app:
     candidate-timeout-seconds: ${HEALING_CANDIDATE_TIMEOUT_SECONDS:3}
     verify-repairs: ${HEALING_VERIFY_REPAIRS:true}
 
+  # Language models. Gemini (app.gemini.*) and a local model served by Ollama, e.g. Gemma 4 12B.
+  # Calls go to the first provider in `order` that is set up; when it fails (offline, HTTP 429 rate
+  # limit, unusable answer) the next one takes over.
+  llm:
+    order: ${LLM_ORDER:gemini,gemma}
+    local:
+      enabled: ${LOCAL_LLM_ENABLED:true}
+      api: ${LOCAL_LLM_API:ollama}                # ollama | openai (LM Studio and other OpenAI-compatible servers)
+      base-url: ${LOCAL_LLM_URL:http://localhost:11434}
+      model: ${LOCAL_LLM_MODEL:gemma4:12b}
+      timeout-seconds: ${LOCAL_LLM_TIMEOUT_SECONDS:240}   # a 12B model on a laptop CPU is slow
+      keep-alive: ${LOCAL_LLM_KEEP_ALIVE:2m}       # then Ollama frees the RAM for the emulator
+      think: ${LOCAL_LLM_THINK:false}               # Gemma 4 thinking mode: better answers, much slower on CPU
+      context-tokens: ${LOCAL_LLM_CONTEXT_TOKENS:8192}
+
+  # AI healing agent: looks at every healing proposal and failed run, proposes one fix, checks it
+  # with a clean re-run, then asks a person to Accept, Reject or Redo. Learns from those decisions.
+  agent:
+    enabled: ${AGENT_ENABLED:true}
+    auto-run: ${AGENT_AUTO_RUN:true}             # start by itself on new proposals (auto suggestions)
+    failure-cases: ${AGENT_FAILURE_CASES:true}   # also wrong text, timeouts and crashes, not only broken locators
+    max-turns: ${AGENT_MAX_TURNS:6}
+    verify: ${AGENT_VERIFY:true}
+    examples: ${AGENT_EXAMPLES:5}                # past decisions shown to the model
+
   # Automatic testing after an APK upload: install the app on the emulator, tap through its screens,
   # write test cases from what is really there and queue them as a pipeline run
   autotest:

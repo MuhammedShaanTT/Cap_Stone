@@ -13,6 +13,8 @@ import java.util.List;
  * @param environment  device description reported by the executor (may be null)
  * @param screenshot   PNG bytes captured at the point of failure (may be null)
  * @param healingEvents locator repairs attempted during the run (empty when none)
+ * @param failurePageSource UiAutomator2 XML of the screen when the run failed (may be null); the
+ *                          AI healing agent reads it to suggest a fix
  */
 public record ExecutionResult(
         String status,
@@ -21,10 +23,16 @@ public record ExecutionResult(
         List<StepResult> stepResults,
         String environment,
         byte[] screenshot,
-        List<HealingEvent> healingEvents
+        List<HealingEvent> healingEvents,
+        String failurePageSource
 ) {
     public ExecutionResult {
         healingEvents = healingEvents == null ? List.of() : List.copyOf(healingEvents);
+    }
+
+    public ExecutionResult(String status, String errorType, String errorMessage, List<StepResult> stepResults,
+                           String environment, byte[] screenshot, List<HealingEvent> healingEvents) {
+        this(status, errorType, errorMessage, stepResults, environment, screenshot, healingEvents, null);
     }
 
     public ExecutionResult(String status, String errorType, String errorMessage, List<StepResult> stepResults,

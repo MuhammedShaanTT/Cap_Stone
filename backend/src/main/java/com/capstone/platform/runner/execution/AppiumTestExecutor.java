@@ -80,9 +80,7 @@ public class AppiumTestExecutor implements TestExecutor {
     @Override
     public ExecutionResult execute(ExecutionRequest request) {
         RunLog runLog = request.log();
-        List<TestCase.TestStep> steps = request.testCase().getSteps().stream()
-                .sorted(Comparator.comparingInt(TestCase.TestStep::getOrder))
-                .toList();
+        List<TestCase.TestStep> steps = request.steps();
         List<StepResult> results = new ArrayList<>();
 
         // Validate every step before touching a device, so a broken definition costs nothing.
@@ -218,7 +216,7 @@ public class AppiumTestExecutor implements TestExecutor {
                         results.add(stepResult(rest, "SKIPPED", 0L, null));
                     }
                     return new ExecutionResult(ErrorTypes.runStatusFor(errorType), errorType, msg,
-                            results, environment, screenshot(driver, runLog), healingEvents);
+                            results, environment, screenshot(driver, runLog), healingEvents, quietPageSource(driver));
                 }
             }
             long healed = results.stream().filter(r -> "HEALED".equals(r.getStatus())).count();
@@ -519,6 +517,14 @@ public class AppiumTestExecutor implements TestExecutor {
             return true;
         } catch (RuntimeException e) {
             return false;
+        }
+    }
+
+    private static String quietPageSource(AndroidDriver driver) {
+        try {
+            return driver.getPageSource();
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 

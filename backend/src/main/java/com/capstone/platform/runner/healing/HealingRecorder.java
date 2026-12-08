@@ -104,12 +104,14 @@ public class HealingRecorder {
                                       HealingEvent event, String workerId) {
         List<String> evidence = new ArrayList<>();
         String base = "healing-step-" + event.stepOrder();
+        String screenRef = null;
+        String screenshotRef = null;
         if (event.pageSource() != null) {
-            store(evidence, projectId, run.getId(), "UI_HIERARCHY", base + ".xml",
+            screenRef = store(evidence, projectId, run.getId(), "UI_HIERARCHY", base + ".xml",
                     event.pageSource().getBytes(StandardCharsets.UTF_8), "application/xml");
         }
         if (event.screenshot() != null) {
-            store(evidence, projectId, run.getId(), "SCREENSHOT", base + ".png", event.screenshot(), "image/png");
+            screenshotRef = store(evidence, projectId, run.getId(), "SCREENSHOT", base + ".png", event.screenshot(), "image/png");
         }
 
         List<FailureAnalysis.Hypothesis> hypotheses = event.candidates().stream().limit(3)
@@ -184,6 +186,9 @@ public class HealingRecorder {
                 .appVersionId(run.getAppVersionId())
                 .testRunId(run.getId())
                 .testCaseId(run.getTestCaseId())
+                .kind("LOCATOR")
+                .screenRef(screenRef)
+                .screenshotRef(screenshotRef)
                 .stepOrder(event.stepOrder())
                 .action(event.action())
                 .oldLocator(event.originalLocator().toString())
@@ -274,12 +279,15 @@ public class HealingRecorder {
         }
     }
 
-    private void store(List<String> refs, String projectId, String runId, String type, String filename,
-                       byte[] content, String mime) {
+    private String store(List<String> refs, String projectId, String runId, String type, String filename,
+                         byte[] content, String mime) {
         try {
-            refs.add(artifactStore.save(projectId, runId, type, filename, content, mime));
+            String id = artifactStore.save(projectId, runId, type, filename, content, mime);
+            refs.add(id);
+            return id;
         } catch (Exception e) {
             log.warn("Could not store {} for test run {}: {}", type, runId, e.getMessage());
+            return null;
         }
     }
 }
