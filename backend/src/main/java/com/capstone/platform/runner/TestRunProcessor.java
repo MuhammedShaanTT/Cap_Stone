@@ -11,6 +11,7 @@ import com.capstone.platform.runner.execution.ExecutionResult;
 import com.capstone.platform.runner.execution.RunLog;
 import com.capstone.platform.runner.execution.TestExecutor;
 import com.capstone.platform.runner.healing.HealingRecorder;
+import com.capstone.platform.service.HealingAgentService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -38,6 +39,7 @@ public class TestRunProcessor {
     private final PipelineRunAggregator pipelineAggregator;
     private final TestExecutor executor;
     private final HealingRecorder healingRecorder;
+    private HealingAgentService healingAgent;
 
     public TestRunProcessor(TestCaseRepository testCaseRepository,
                             AppVersionRepository appVersionRepository,
@@ -53,6 +55,12 @@ public class TestRunProcessor {
         this.pipelineAggregator = pipelineAggregator;
         this.executor = executor;
         this.healingRecorder = healingRecorder;
+    }
+
+    /** The AI healing agent, when present: told about every finished run (auto suggestions, verdicts). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHealingAgent(HealingAgentService healingAgent) {
+        this.healingAgent = healingAgent;
     }
 
     public TestRun process(TestRun run, String workerId) {
@@ -79,8 +87,11 @@ public class TestRunProcessor {
                 } else {
                     runLog.info("Test case '" + testCase.getName() + "' (" + testCase.getSteps().size()
                             + " steps) on app version " + appVersion.getVersion());
-                    boolean verificationRun = run.getVerifiesProposalIds() != null && !run.getVerifiesProposalIds().isEmpty();
-                    if (verificationRun) {
+                    boolean verificationRun = run.isVerificationRun();
+                    if (run.getVerifiesAgentAttemptId() != null) {
+                        runLog.info("Verification run for the AI agent's fix (attempt " + run.getVerifiesAgentAttemptId()
+                                + "): self-healing is off");
+                    } else if (verificationRun) {
                         runLog.info("Verification run for healing proposal(s) " + run.getVerifiesProposalIds()
                                 + ": self-healing is off");
                     }
@@ -139,6 +150,9 @@ public class TestRunProcessor {
                 healingRecorder.onVerificationRunFinished(run);
             } catch (RuntimeException e) {
                 log.warn("Could not update self-healing records for test run {}: {}", run.getId(), e.getMessage());
+            }
+            if (healingAgent != null) {
+                healingAgent.onRunFinished(run, projectId, result, healing.proposals());
             }
         }
         pipelineAggregator.refresh(run.getPipelineRunId());

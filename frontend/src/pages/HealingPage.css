@@ -68,6 +68,10 @@
   gap: 16px;
   flex-wrap: wrap;
 }
+.meta-proposal-head-left {
+  flex: 1 1 320px;
+  min-width: 0;
+}
 .meta-proposal-title {
   font-size: 15px;
   font-weight: 500;
@@ -224,6 +228,210 @@
 .meta-proposal-actions {
   display: flex;
   gap: 8px;
+}
+
+/* AI models status */
+.meta-ai-models {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 20px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.meta-ai-models-title {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.meta-ai-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.meta-ai-model-detail {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.meta-ai-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--text-muted);
+  flex: none;
+}
+.meta-ai-dot.is-on { background: var(--positive); }
+.meta-ai-dot.is-warn { background: var(--caution); }
+.meta-ai-models-order {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* AI agent panel inside a proposal */
+.meta-agent-panel {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface-deep);
+}
+.meta-agent-title {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.meta-agent-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.meta-agent-head strong {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meta-agent-line {
+  font-size: 13px;
+}
+.meta-agent-feedback {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.meta-agent-error {
+  font-size: 13px;
+  color: var(--negative);
+}
+.meta-agent-fix {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.meta-agent-fix-kind {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meta-agent-explanation {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+.meta-agent-fix .meta-diff-pre {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+.meta-agent-verify {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.meta-agent-verify-passed { color: var(--positive); }
+.meta-agent-verify-failed { color: var(--negative); }
+.meta-agent-steps {
+  list-style: decimal;
+}
+.meta-agent-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.meta-agent-thought {
+  color: var(--text-secondary);
+}
+.meta-agent-observation {
+  margin: 2px 0 0;
+  padding: 8px;
+  background: var(--surface-card);
+  border-radius: var(--radius-sm);
+  font: 400 12px/18px var(--font-mono);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow: auto;
+}
+.meta-agent-learned {
+  margin: 8px 0 0 20px;
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meta-agent-decision {
+  border-top: 1px solid var(--hairline);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.meta-agent-question {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.meta-agent-redo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.meta-agent-redo-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.meta-agent-redo-row select {
+  width: auto;
+  min-width: 220px;
+}
+.meta-agent-earlier {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.meta-agent-earlier-item {
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* What the agent has learned */
+.meta-learned {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+}
+.meta-learned strong {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meta-learned .meta-muted {
+  margin-top: 2px;
+  max-width: 720px;
+}
+.meta-learned .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
 }
 
 @media (max-width: 900px) {

@@ -28,19 +28,25 @@ public class HealingService {
 
     /** Proposals a person may apply: verified by a clean re-run, or healed but not re-run. */
     static final Set<String> APPROVABLE = Set.of("VERIFIED", "UNVERIFIED");
-    static final Set<String> FINAL = Set.of("APPLIED", "REJECTED");
+    static final Set<String> FINAL = Set.of("APPLIED", "REJECTED", "APP_BUG");
 
     private final HealingProposalRepository proposals;
     private final RepairVerificationRepository verifications;
     private final TestCaseRepository testCases;
     private final ProjectRepository projects;
+    private final HealingMemoryService memory;
 
     public HealingService(HealingProposalRepository proposals, RepairVerificationRepository verifications,
-                          TestCaseRepository testCases, ProjectRepository projects) {
+                          TestCaseRepository testCases, ProjectRepository projects, HealingMemoryService memory) {
         this.proposals = proposals;
         this.verifications = verifications;
         this.testCases = testCases;
         this.projects = projects;
+        this.memory = memory;
+    }
+
+    public static boolean isFinal(String status) {
+        return FINAL.contains(status);
     }
 
     public List<HealingProposal> listForProject(String projectId) {
@@ -99,22 +105,72 @@ public class HealingService {
                 .detail("Test case '" + tc.getName() + "' step(s) " + orders + ": " + p.getOldLocator()
                         + " -> " + p.getHealedLocator() + (blank(note) ? "" : ". Note: " + note))
                 .build());
+        HealingProposal saved = proposals.save(p);
+        memory.record(saved, "LOCATOR", p.getHealedLocator(), "RANKER", null, "ACCEPTED", note, userId);
+        return saved;
+    }
+
+    /**
+     * Writes an AI agent's patched step list into the test case, if the test case still has the
+     * steps the fix was made against.
+     */
+    public HealingProposal applyAgentFix(HealingProposal p, List<TestCase.TestStep> patched, String baseFingerprint,
+                                         String fixSummary, String diff, String userId, String note) {
+        if (FINAL.contains(p.getStatus())) {
+            throw new ApiException("This proposal is already " + p.getStatus(), HttpStatus.CONFLICT);
+        }
+        TestCase tc = testCases.findById(p.getTestCaseId())
+                .orElseThrow(() -> new ResourceNotFoundException("TestCase", p.getTestCaseId()));
+        if (baseFingerprint != null && !baseFingerprint.equals(
+                com.capstone.platform.runner.healing.agent.FixApplier.fingerprint(tc.getSteps()))) {
+            throw new ApiException("Test case '" + tc.getName() + "' has changed since the agent made this fix; press Redo",
+                    HttpStatus.CONFLICT);
+        }
+        tc.setSteps(patched);
+        testCases.save(tc);
+        Instant now = Instant.now();
+        p.setStatus("APPLIED");
+        if (fixSummary != null && fixSummary.matches("^(id|accessibilityId|text)=.+")) {
+            p.setHealedLocator(fixSummary); // a locator fix: record the locator now in use
+        }
+        p.setPatchDiff(diff);
+        p.setApprovedBy(userId);
+        p.setApprovedAt(now);
+        p.setUpdatedAt(now);
+        p.getAuditTrail().add(AuditEntry.builder().at(now).actor(userId).event("APPLIED")
+                .detail("AI agent fix applied to test case '" + tc.getName() + "': " + fixSummary
+                        + (blank(note) ? "" : ". Note: " + note))
+                .build());
         return proposals.save(p);
     }
 
-    public HealingProposal reject(String proposalId, String userId, String reason) {
-        HealingProposal p = get(proposalId);
+    /** Closes a proposal with a final status chosen by a person (REJECTED or APP_BUG), without learning. */
+    public HealingProposal close(HealingProposal p, String status, String userId, String detail) {
         if (FINAL.contains(p.getStatus())) {
             throw new ApiException("This proposal is already " + p.getStatus(), HttpStatus.CONFLICT);
         }
         Instant now = Instant.now();
-        p.setStatus("REJECTED");
-        p.setRejectionReason(blank(reason) ? null : reason);
+        p.setStatus(status);
+        if ("REJECTED".equals(status)) {
+            p.setRejectionReason(blank(detail) ? null : detail);
+        }
         p.setUpdatedAt(now);
-        p.getAuditTrail().add(AuditEntry.builder().at(now).actor(userId).event("REJECTED")
-                .detail(blank(reason) ? "Rejected; test case left unchanged" : reason)
+        p.getAuditTrail().add(AuditEntry.builder().at(now).actor(userId).event(status)
+                .detail(blank(detail) ? ("REJECTED".equals(status) ? "Rejected; test case left unchanged" : status) : detail)
                 .build());
         return proposals.save(p);
+    }
+
+    public HealingProposal save(HealingProposal p) {
+        return proposals.save(p);
+    }
+
+    public HealingProposal reject(String proposalId, String userId, String reason) {
+        HealingProposal saved = close(get(proposalId), "REJECTED", userId, reason);
+        if (saved.getHealedLocator() != null) {
+            memory.record(saved, "LOCATOR", saved.getHealedLocator(), "RANKER", null, "REJECTED", reason, userId);
+        }
+        return saved;
     }
 
     private static boolean blank(String s) {

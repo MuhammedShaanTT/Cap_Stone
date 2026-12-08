@@ -259,7 +259,9 @@ class AppiumTestExecutorTest {
 
         assertEquals(ErrorTypes.LOCATOR_NOT_FOUND, result.errorType());
         assertTrue(result.healingEvents().isEmpty());
-        verify(driver, never()).getPageSource();
+        // no healing; the screen is read once, after the failure, as evidence for the AI agent
+        verify(driver, times(1)).getPageSource();
+        assertNotNull(result.failurePageSource());
     }
 
     @Test

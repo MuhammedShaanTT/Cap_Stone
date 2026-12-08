@@ -312,6 +312,61 @@ and `uiautomator=…` are also accepted.
 | *The instrumentation process cannot be initialized*, or "System UI isn't responding" on the emulator | The emulator is short of memory and Android killed Appium's helper. Give the virtual device more RAM (Device Manager → ✎ Edit → Show Advanced Settings → RAM, e.g. 6144 MB) and close other heavy apps |
 | Automatic testing says *Couldn't explore the app … INSTALL_FAILED_NO_MATCHING_ABIS* | The APK only has native code for real phones (ARM). Use an emulator image that translates ARM (Google APIs / Google Play images on API 30+) |
 
+## 🤖 AI healing agent (Gemini + local Gemma)
+
+When a test run fails, an AI agent looks at the screen at the moment of failure, the test's steps
+and your earlier review decisions. It then proposes **one** fix:
+
+- a new locator, when an element was renamed;
+- a new expected text, when the app's wording changed on purpose;
+- a wait before a step, when an element appears late;
+- an *app bug*, when the test is right and the app is wrong.
+
+Before you see the fix, it is checked with a clean re-run on the emulator (self-healing off). The
+Self-healing page then asks you to **Accept** (the test case is updated), **Reject** (nothing
+changes) or **Redo** (the agent tries again with your note, by default on the other model for a
+second opinion). The agent starts by itself on every new failure, and it only runs after a test run
+has finished, so it never competes with a run for memory.
+
+**How it learns.** Every Accept, Reject and Redo is stored with the failure it was about. On the next
+similar failure in the same app, the agent is shown the most similar past decisions as examples, and
+it is refused any fix you rejected before. This is retrieval-based learning and needs no GPU. The
+page's *Export dataset* button downloads the history as JSONL, ready for fine-tuning a model later.
+
+**Models.** Gemini goes first because it is faster and stronger. If Gemini is offline, out of quota
+(HTTP 429) or gives an unusable answer, the local model takes over in the same attempt.
+
+### Set up the local model (Windows, 16 GB RAM, no GPU)
+
+1. Install [Ollama for Windows](https://ollama.com/download). It runs in the background on port 11434.
+2. In a terminal: `ollama pull gemma4:12b` (about 8 GB), then check it with `ollama run gemma4:12b "hi"`.
+3. Start MAQP as usual. The Self-healing page shows *Gemma (local) · Ready*.
+
+A 12B model on a laptop CPU needs roughly 20–60 s per answer and about 8 GB of RAM. Ollama frees the
+memory two minutes after the last answer (`LOCAL_LLM_KEEP_ALIVE`), before the emulator needs it again.
+To use LM Studio instead, start its server and set `LOCAL_LLM_API=openai` and
+`LOCAL_LLM_URL=http://localhost:1234`.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `GEMINI_API_KEY` | _(none)_ | Gemini key. Put it in `.env`, never in code |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model |
+| `LLM_ORDER` | `gemini,gemma` | Which model to ask first; e.g. `gemma,gemini` to prefer the local one |
+| `LOCAL_LLM_ENABLED` | `true` | `false` turns the local model off |
+| `LOCAL_LLM_API` | `ollama` | `ollama`, or `openai` for LM Studio and other OpenAI-compatible servers |
+| `LOCAL_LLM_URL` | `http://localhost:11434` | Where the local model server listens |
+| `LOCAL_LLM_MODEL` | `gemma4:12b` | Local model name |
+| `LOCAL_LLM_TIMEOUT_SECONDS` | `240` | Longest wait for one local answer |
+| `LOCAL_LLM_KEEP_ALIVE` | `2m` | How long Ollama keeps the model in RAM after answering |
+| `LOCAL_LLM_THINK` | `false` | Gemma 4's thinking mode: better answers, much slower on a CPU |
+| `AGENT_ENABLED` | `true` | Turn the agent off |
+| `AGENT_AUTO_RUN` | `true` | Start by itself on each new failure (`false`: only from the *Ask the AI agent* button) |
+| `AGENT_FAILURE_CASES` | `true` | Also look at wrong text, timeouts and crashes, not only missing elements |
+| `AGENT_MAX_TURNS` | `6` | Model calls per attempt |
+| `AGENT_VERIFY` | `true` | Check each fix with a clean re-run before asking you |
+
+Details: [docs/self-healing.md](docs/self-healing.md#ai-healing-agent).
+
 ## 📐 REST API Endpoints Overview
 
 | Method | Endpoint | Description |

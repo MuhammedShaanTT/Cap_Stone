@@ -23,9 +23,7 @@ public class DryRunTestExecutor implements TestExecutor {
 
     @Override
     public ExecutionResult execute(ExecutionRequest request) {
-        List<TestCase.TestStep> steps = request.testCase().getSteps().stream()
-                .sorted(Comparator.comparingInt(TestCase.TestStep::getOrder))
-                .toList();
+        List<TestCase.TestStep> steps = request.steps();
         if (steps.isEmpty()) {
             request.log().error("Test case has no steps");
             return new ExecutionResult("ERROR", ErrorTypes.INVALID_STEP, "Test case has no steps", List.of(), ENVIRONMENT, null);

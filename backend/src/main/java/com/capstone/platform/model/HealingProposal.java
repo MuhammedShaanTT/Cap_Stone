@@ -44,6 +44,19 @@ public class HealingProposal {
     @Indexed
     private String testCaseId;
 
+    /**
+     * LOCATOR: a step's locator matched nothing (the ranker's repair, if any, is in healedLocator).
+     * FAILURE: the run failed another way (wrong text, timeout, crash); only the AI agent suggests a fix.
+     */
+    @Builder.Default
+    private String kind = "LOCATOR";
+
+    private String errorType;         // FAILURE: ASSERTION_FAILED, TIMEOUT, CRASH, LOCATOR_NOT_FOUND
+    private String errorMessage;      // FAILURE: what the runner reported
+
+    private String screenRef;         // artifact id of the UI hierarchy (XML) at the moment of failure
+    private String screenshotRef;     // artifact id of the screenshot at the moment of failure
+
     private int stepOrder;
     private String action;
 
@@ -68,7 +81,9 @@ public class HealingProposal {
 
     /**
      * VERIFYING (verification run queued), VERIFIED, VERIFICATION_FAILED, UNVERIFIED (healed but
-     * not re-run), NO_REPAIR (no candidate passed), APPLIED (approved, test case updated), REJECTED.
+     * not re-run), NO_REPAIR (no candidate passed), NEEDS_REVIEW (FAILURE kind, waiting for the AI
+     * agent and a person), APPLIED (approved, test case updated), APP_BUG (a person confirmed the
+     * agent's finding that the app, not the test, is wrong), REJECTED.
      */
     @Builder.Default
     private String status = "VERIFYING";
